@@ -512,7 +512,10 @@ uninstall_from_state() {
     relative=$(adapter_path "$agent") || die "state references unsupported agent: $agent"
     expected="$BASE_DIR/$relative/$skill"
     if [ "$target" != "$expected" ]; then
-      warn "state target is outside the expected adapter path; leaving it unchanged: $target"
+      # The state file covers every project, so a project-scope record outside this project belongs to another one.
+      if [ "$SCOPE" != project ] || [ "${target#"$BASE_DIR"/}" != "$target" ]; then
+        warn "state target is outside the expected adapter path; leaving it unchanged: $target"
+      fi
       if [ "$DRY_RUN" -ne 1 ]; then
         printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$record_scope" "$agent" "$skill" "$mode" "$source" "$target" >>"$temp"
       fi

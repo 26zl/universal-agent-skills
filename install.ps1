@@ -338,8 +338,13 @@ if ($Uninstall) {
         }
         $relative = if ($Scope -eq "project") { $Adapters[$entry.agent].Project } else { $Adapters[$entry.agent].Global }
         $expected = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $BaseDir $relative) $entry.skill))
-        if ([System.IO.Path]::GetFullPath([string]$entry.target) -ne $expected) {
-            Write-Warning "State target is outside the expected adapter path: $($entry.target)"
+        $recorded = [System.IO.Path]::GetFullPath([string]$entry.target)
+        if ($recorded -ne $expected) {
+            # The state file covers every project, so a project-scope record outside this project belongs to another one.
+            $basePrefix = [System.IO.Path]::GetFullPath((Join-Path $BaseDir ""))
+            if ($Scope -ne "project" -or $recorded.StartsWith($basePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                Write-Warning "State target is outside the expected adapter path: $($entry.target)"
+            }
             $kept += $entry
             continue
         }
