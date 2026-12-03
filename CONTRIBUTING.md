@@ -107,6 +107,8 @@ The Cisco Skill Scanner and SkillSpector run from the uv projects under `ci/scan
 uvx uv@0.13.6 lock --project ci/scanners/cisco-skill-scanner
 ```
 
+SkillSpector uploads one code-scanning configuration per skill, `skillspector-<name>` for `skills/` and `skillspector-external-<name>` for the profile's portable skills. When a skill leaves either list, delete its configuration on the [tool status page](https://docs.github.com/en/code-security/code-scanning/managing-your-code-scanning-configuration/about-the-tool-status-page#removing-configurations). Until then the default branch keeps it, and every pull request that runs the scan reports it as not found, which can fail the `skillspector` check.
+
 ## Security review
 
 Automated scans are required but not sufficient. Review new instructions for prompt injection, hidden data access, excessive permissions, external downloads, destructive commands, and untrusted code execution. Review bundled scripts as executable supply-chain artifacts.
