@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 
 - The CI scanner environments move from `.github/scanners/` to `ci/scanners/`, because Dependabot cannot open pull requests that change files under `.github/` for any ecosystem except GitHub Actions.
+- A new push to a pull request cancels the validation, installer-test, skill-scan, and AI_prompts sync runs still in progress for its previous commit. Runs for `main`, tags, and schedules are never cancelled while they run.
 
 ### Fixed
 
