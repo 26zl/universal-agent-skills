@@ -156,6 +156,18 @@ try {
     $orphanedWarnings = @()
     & (Join-Path $Root "install.ps1") -Mode copy -Agents codex -Skill coding-style -WarningVariable orphanedWarnings 3>$null
     Assert-True (-not ($orphanedWarnings -match "native plugin also installed")) "Orphaned plugin cache was reported as a duplicate"
+    Remove-Item -LiteralPath (Join-Path $pluginCache ".orphaned_at") -Force
+    $replacedVersion = Join-Path $pluginCache "universal-agent-skills/1.0.0"
+    $liveVersion = Join-Path $pluginCache "universal-agent-skills/1.1.0"
+    New-Item -ItemType Directory -Path $replacedVersion, $liveVersion -Force | Out-Null
+    New-Item -ItemType File -Path (Join-Path $replacedVersion ".orphaned_at") -Force | Out-Null
+    $updatedWarnings = @()
+    & (Join-Path $Root "install.ps1") -Mode copy -Agents codex -Skill coding-style -WarningVariable updatedWarnings 3>$null
+    Assert-True ([bool]($updatedWarnings -match "native plugin also installed")) "Live plugin version beside an orphaned one was not reported"
+    New-Item -ItemType File -Path (Join-Path $liveVersion ".orphaned_at") -Force | Out-Null
+    $uninstalledWarnings = @()
+    & (Join-Path $Root "install.ps1") -Mode copy -Agents codex -Skill coding-style -WarningVariable uninstalledWarnings 3>$null
+    Assert-True (-not ($uninstalledWarnings -match "native plugin also installed")) "Plugin cache holding only orphaned versions was reported as a duplicate"
     Remove-Item -LiteralPath (Join-Path $env:UAS_HOME ".claude/plugins") -Recurse -Force
     & (Join-Path $Root "install.ps1") -Uninstall -Agents codex -Skill coding-style
 

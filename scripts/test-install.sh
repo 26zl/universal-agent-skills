@@ -150,6 +150,16 @@ touch "$plugin_cache/.orphaned_at"
 orphaned_output=$(sh "$ROOT/install.sh" --mode copy --agents codex --skill coding-style 2>&1)
 printf '%s\n' "$orphaned_output" | grep -q 'native plugin also installed' &&
   fail "orphaned plugin cache was reported as a duplicate"
+rm -- "$plugin_cache/.orphaned_at"
+mkdir -p "$plugin_cache/universal-agent-skills/1.0.0" "$plugin_cache/universal-agent-skills/1.1.0"
+touch "$plugin_cache/universal-agent-skills/1.0.0/.orphaned_at"
+updated_output=$(sh "$ROOT/install.sh" --mode copy --agents codex --skill coding-style 2>&1)
+printf '%s\n' "$updated_output" | grep -q 'native plugin also installed' ||
+  fail "live plugin version beside an orphaned one was not reported"
+touch "$plugin_cache/universal-agent-skills/1.1.0/.orphaned_at"
+uninstalled_output=$(sh "$ROOT/install.sh" --mode copy --agents codex --skill coding-style 2>&1)
+printf '%s\n' "$uninstalled_output" | grep -q 'native plugin also installed' &&
+  fail "plugin cache holding only orphaned versions was reported as a duplicate"
 rm -rf -- "$UAS_HOME/.claude/plugins"
 
 sh "$ROOT/install.sh" --uninstall --agents codex --skill coding-style

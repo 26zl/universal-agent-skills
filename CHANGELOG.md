@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 
 - The AI_prompts export check runs in a workflow that only pull requests trigger, and the weekly check for unexported AI_prompts changes is a workflow of its own, so CodeQL no longer reports a cache-poisoning risk on the default branch.
+- The installers warn about a native plugin beside the direct installation when the plugin cache also holds a version marked `.orphaned_at`, which Claude Code leaves behind after a plugin update. One such marker silenced the warning; only a cache without any unmarked version now counts as uninstalled.
 
 ## [0.4.0] - 2026-11-17
 
