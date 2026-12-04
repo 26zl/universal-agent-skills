@@ -4,7 +4,7 @@
   "description": "Personal cross-agent stack for Claude Code, Codex, OpenCode, and GitHub Copilot.",
   "skillsCli": {
     "package": "skills",
-    "version": "1.7.4",
+    "version": "1.9.1",
     "disableTelemetry": true
   },
   "claude": {
@@ -125,7 +125,7 @@
       "command": [
         "npx",
         "-y",
-        "@upstash/context7-mcp@4.4.4"
+        "@upstash/context7-mcp@4.9.1"
       ],
       "agents": [
         "codex",
@@ -141,7 +141,7 @@
       "command": [
         "npx",
         "-y",
-        "@playwright/mcp@0.0.83"
+        "@playwright/mcp@0.0.86"
       ],
       "agents": [
         "copilot"
@@ -153,7 +153,7 @@
   "portableSkills": [
     {
       "name": "humanizer",
-      "source": "https://github.com/blader/humanizer/tree/0ef9fe5bc3572734fd3ae6c448fe00a30cd5dcf0",
+      "source": "https://github.com/blader/humanizer/tree/a32f24407364c74c812b43c15926d638bee1e072",
       "agents": [
         "codex",
         "opencode"
@@ -162,7 +162,7 @@
     },
     {
       "name": "frontend-design",
-      "source": "https://github.com/anthropics/claude-plugins-official/tree/a7ba5b93db0c7c8d17f3f1d25853adca79598a1a",
+      "source": "https://github.com/anthropics/claude-plugins-official/tree/0fbfda5a91f4adc311daca25acc99132f40f0b6e",
       "agents": [
         "codex",
         "opencode"

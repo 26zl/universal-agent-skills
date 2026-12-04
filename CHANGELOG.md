@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format foll
 
 - The CI scanner environments move from `.github/scanners/` to `ci/scanners/`, because Dependabot cannot open pull requests that change files under `.github/` for any ecosystem except GitHub Actions.
 - A new push to a pull request cancels the validation, installer-test, skill-scan, and AI_prompts sync runs still in progress for its previous commit. Runs for `main`, tags, and schedules are never cancelled while they run.
+- The profile's upstream pins move to newer reviewed sources: Humanizer (`blader/humanizer`) to 4.0.0 at commit `a32f244`, Frontend Design (`anthropics/claude-plugins-official`) to commit `0fbfda5` with its skill unchanged, the `skills` CLI to 1.9.1, Context7 MCP to 4.9.1, and Playwright MCP to 0.0.86. Humanizer 4.0.0 adds a specific detail it knows to be true where a text is generic, which earlier versions forbade.
 
 ### Fixed
 

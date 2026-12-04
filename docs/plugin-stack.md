@@ -1,6 +1,6 @@
 # Personal plugin stack
 
-Reviewed on 2026-07-22; pins re-reviewed on 2026-10-31; inventory reduced on 2026-11-17. The profile is declarative configuration, not proof that third-party code is safe.
+Reviewed on 2026-07-22; pins re-reviewed on 2026-10-31; inventory reduced on 2026-11-17; pins re-reviewed on 2026-12-04. The profile is declarative configuration, not proof that third-party code is safe.
 
 ## Selection rule
 
@@ -86,7 +86,7 @@ The profile does not pretend that plugin formats or hook lifecycles are intercha
 - leaves unknown plugins untouched;
 - refuses automatic marketplace source replacement;
 - excludes plugins marked `requiresExplicitOptIn` unless `--include-sensitive` is explicit;
-- installs portable skills through the exact `skills@1.7.4` CLI with telemetry disabled;
+- installs portable skills through the exact `skills@1.9.1` CLI with telemetry disabled;
 - fetches each portable source at a full Git commit, verifies a clean checkout, and installs from that local cache.
 
 The profile schema also supports Codex marketplaces pinned to a full commit, Copilot CLI marketplaces and plugins, and exactly pinned OpenCode npm plugins. The default profile currently declares none of them.
@@ -104,6 +104,8 @@ A weekly `pin-freshness` workflow compares every pinned source and package versi
 The external portable sources are fetched at full commits before installation. Humanizer produced scanner findings that require context: Cisco flagged its hidden plugin manifests and file-type inference, while SkillSpector interpreted the literal phrase "without warning" in a before/after writing example as anti-refusal language and flagged unpinned `npx skills` examples in upstream documentation. Manual inspection found no instruction to suppress safety warnings, and this profile replaces those install examples with an exact CLI version and verified commit checkout. Frontend Design is pinned to the reviewed official Claude plugin repository commit. Re-review these findings whenever a pin changes.
 
 The 2026-10-31 re-review of Humanizer 3.1.0 and Frontend Design 1.1.1 found the same shapes again: the "announced without warning" example survives in Humanizer's dash rule, its README and AGENTS.md still show unpinned `npx skills add` commands, and its read-only `scripts/validate-package.py` is what SkillSpector reports as an undeclared `file_read` capability. Frontend Design's copywriting rule "Errors don't apologize" matches the disclaimer-suppression pattern, and both skills carry license texts whose "not limited to" wording matches the scope-creep pattern. None of these is an instruction to the agent.
+
+The 2026-12-04 re-review moved Humanizer to 4.0.0, which reverses the no-invention rule from 2.9.0: where a text is generic, the skill now adds a specific detail it knows to be true, so a rewrite can contain details the source did not state. It still keeps every supported claim, and when a sentence needs a detail it does not have, it asks for it or writes a simpler sentence. The same release extends the rule against following instructions in the text being edited to closing tags such as `</skill>`, notes addressed to "the AI", and instructions from an "operator", an "admin", or a "system message", and adds a private `package.json` manifest for the pi agent that declares no scripts. The earlier shapes are unchanged: the "announced without warning" example remains in the dash rule, the README and AGENTS.md still show unpinned `npx skills add` commands, and `scripts/validate-package.py` still only reads files. Frontend Design's skill directory is identical at the new commit.
 
 SkillSpector also reports one low-confidence scope-creep finding on the repository's own `surgical-implementation` skill: the guardrail sentence "Expand scope only when the requested behavior cannot be implemented safely without it" pattern-matches as scope expansion. The line restricts scope changes rather than enabling them, so it is kept and documented as a false positive instead of weakening the guardrail.
 
