@@ -343,7 +343,7 @@ class AgentStackTests(unittest.TestCase):
         self.assertEqual(len(actions), len(skills))
         for skill, action in zip(skills, actions):
             with self.subTest(skill=skill["name"]):
-                self.assertIn("skills@1.7.4", action.command)
+                self.assertIn("skills@1.9.1", action.command)
                 self.assertEqual(dict(action.environment)["DISABLE_TELEMETRY"], "1")
                 self.assertEqual(
                     action.checkout.commit, skill["source"].rsplit("/", 1)[1]
@@ -615,7 +615,7 @@ class AgentStackTests(unittest.TestCase):
                 "--",
                 "npx",
                 "-y",
-                "@upstash/context7-mcp@4.4.4",
+                "@upstash/context7-mcp@4.9.1",
             ),
             commands,
         )
@@ -664,7 +664,7 @@ class AgentStackTests(unittest.TestCase):
             "transport": {
                 "type": "stdio",
                 "command": "npx",
-                "args": ["-y", "@upstash/context7-mcp@4.4.4"],
+                "args": ["-y", "@upstash/context7-mcp@4.9.1"],
             },
             "enabled": False,
         }
@@ -766,12 +766,12 @@ class AgentStackTests(unittest.TestCase):
             {
                 "context7": {
                     "type": "local",
-                    "command": ["npx", "-y", "@upstash/context7-mcp@4.4.4"],
+                    "command": ["npx", "-y", "@upstash/context7-mcp@4.9.1"],
                     "enabled": True,
                 },
                 "Context7": {
                     "type": "local",
-                    "command": ["npx", "-y", "@upstash/context7-mcp@4.4.4"],
+                    "command": ["npx", "-y", "@upstash/context7-mcp@4.9.1"],
                     "enabled": True,
                 },
             },
@@ -789,7 +789,7 @@ class AgentStackTests(unittest.TestCase):
               "mcp": {
                 "context7": {
                   "type": "local",
-                  "command": ["npx", "-y", "@upstash/context7-mcp@4.4.4"],
+                  "command": ["npx", "-y", "@upstash/context7-mcp@4.9.1"],
                   "enabled": true,
                 },
               },
@@ -835,7 +835,7 @@ class AgentStackTests(unittest.TestCase):
             "transport": {
                 "type": "stdio",
                 "command": "npx",
-                "args": ["-y", "@upstash/context7-mcp@4.4.4"],
+                "args": ["-y", "@upstash/context7-mcp@4.9.1"],
                 "env": {"UNDECLARED": "1"},
                 "env_vars": [],
                 "cwd": None,
@@ -844,7 +844,7 @@ class AgentStackTests(unittest.TestCase):
         self.assertFalse(stack.codex_mcp_matches(context7, codex))
         opencode = {
             "type": "local",
-            "command": ["npx", "-y", "@upstash/context7-mcp@4.4.4"],
+            "command": ["npx", "-y", "@upstash/context7-mcp@4.9.1"],
             "enabled": True,
             "environment": {"UNDECLARED": "1"},
         }
@@ -852,7 +852,7 @@ class AgentStackTests(unittest.TestCase):
         copilot = {
             "type": "local",
             "command": "npx",
-            "args": ["-y", "@upstash/context7-mcp@4.4.4"],
+            "args": ["-y", "@upstash/context7-mcp@4.9.1"],
             "enabled": True,
             "tools": ["*"],
             "source": "user",
