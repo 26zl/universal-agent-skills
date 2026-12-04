@@ -512,7 +512,10 @@ uninstall_from_state() {
     relative=$(adapter_path "$agent") || die "state references unsupported agent: $agent"
     expected="$BASE_DIR/$relative/$skill"
     if [ "$target" != "$expected" ]; then
-      warn "state target is outside the expected adapter path; leaving it unchanged: $target"
+      # The state file covers every project, so a project-scope record outside this project belongs to another one.
+      if [ "$SCOPE" != project ] || [ "${target#"$BASE_DIR"/}" != "$target" ]; then
+        warn "state target is outside the expected adapter path; leaving it unchanged: $target"
+      fi
       if [ "$DRY_RUN" -ne 1 ]; then
         printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$record_scope" "$agent" "$skill" "$mode" "$source" "$target" >>"$temp"
       fi
@@ -566,6 +569,22 @@ if [ "$UNINSTALL" -eq 1 ]; then
   exit 0
 fi
 
+# A cached version is marked .orphaned_at instead of deleted, after an uninstall and (in Claude Code) after an update replaced it, so the plugin is gone only if no directory beside a marked one lacks the marker.
+plugin_cache_orphaned() {
+  cache_dir=$1
+  orphan_markers=$(find "$cache_dir" -name '.orphaned_at' 2>/dev/null || true)
+  [ -n "$orphan_markers" ] || return 1
+  while IFS= read -r orphan_marker; do
+    marked_dir=$(dirname -- "$orphan_marker")
+    [ "$marked_dir" = "$cache_dir" ] && continue
+    for sibling_dir in "$(dirname -- "$marked_dir")"/*/; do
+      [ -e "${sibling_dir}.orphaned_at" ] || return 1
+    done
+  done <<EOF
+$orphan_markers
+EOF
+}
+
 # Native plugin installs live beside the direct install and surface every skill a second time.
 warn_native_plugin_duplicates() {
   [ "$SCOPE" = global ] || return 0
@@ -574,8 +593,7 @@ warn_native_plugin_duplicates() {
     "$USER_HOME/.codex/plugins/cache/universal-agent-skills" \
     "$USER_HOME/.copilot/installed-plugins/universal-agent-skills"; do
     [ -d "$plugin_dir" ] || continue
-    # Claude and Codex keep the cached copy after an uninstall and mark it .orphaned_at; a mixed cache of orphaned and live versions is reported as live.
-    if find "$plugin_dir" -name '.orphaned_at' 2>/dev/null | grep -q .; then
+    if plugin_cache_orphaned "$plugin_dir"; then
       continue
     fi
     warn "native plugin also installed: $plugin_dir"

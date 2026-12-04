@@ -188,6 +188,23 @@ function Test-SymlinkSupport {
     }
 }
 
+# A cached version is marked .orphaned_at instead of deleted, after an uninstall and (in Claude Code) after an update replaced it, so the plugin is gone only if no directory beside a marked one lacks the marker.
+function Test-PluginCacheOrphaned([string]$Cache) {
+    $markers = @(Get-ChildItem -LiteralPath $Cache -Recurse -Force -Filter ".orphaned_at" -ErrorAction SilentlyContinue)
+    if ($markers.Count -eq 0) { return $false }
+    $cacheRoot = (Get-Item -LiteralPath $Cache -Force).FullName
+    foreach ($marker in $markers) {
+        $marked = Split-Path -Parent $marker.FullName
+        if ($marked -eq $cacheRoot) { continue }
+        $siblings = @(Get-ChildItem -LiteralPath (Split-Path -Parent $marked) -Directory -Force |
+            Where-Object { -not $_.Name.StartsWith(".") })
+        foreach ($sibling in $siblings) {
+            if (-not (Test-Path -LiteralPath (Join-Path $sibling.FullName ".orphaned_at"))) { return $false }
+        }
+    }
+    return $true
+}
+
 if (-not (Test-Path -LiteralPath $SkillsDir -PathType Container)) {
     throw "Missing canonical skills directory: $SkillsDir"
 }
@@ -321,8 +338,13 @@ if ($Uninstall) {
         }
         $relative = if ($Scope -eq "project") { $Adapters[$entry.agent].Project } else { $Adapters[$entry.agent].Global }
         $expected = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $BaseDir $relative) $entry.skill))
-        if ([System.IO.Path]::GetFullPath([string]$entry.target) -ne $expected) {
-            Write-Warning "State target is outside the expected adapter path: $($entry.target)"
+        $recorded = [System.IO.Path]::GetFullPath([string]$entry.target)
+        if ($recorded -ne $expected) {
+            # The state file covers every project, so a project-scope record outside this project belongs to another one.
+            $basePrefix = [System.IO.Path]::GetFullPath((Join-Path $BaseDir ""))
+            if ($Scope -ne "project" -or $recorded.StartsWith($basePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                Write-Warning "State target is outside the expected adapter path: $($entry.target)"
+            }
             $kept += $entry
             continue
         }
@@ -445,9 +467,7 @@ if ($Scope -eq "global") {
         (Join-Path $UserHome ".codex/plugins/cache/universal-agent-skills"),
         (Join-Path $UserHome ".copilot/installed-plugins/universal-agent-skills"))) {
         if (-not (Test-Path -LiteralPath $pluginDir -PathType Container)) { continue }
-        # Claude and Codex keep the cached copy after an uninstall and mark it .orphaned_at; a mixed cache of orphaned and live versions is reported as live.
-        $orphaned = Get-ChildItem -LiteralPath $pluginDir -Recurse -Force -Filter ".orphaned_at" -ErrorAction SilentlyContinue
-        if ($orphaned) { continue }
+        if (Test-PluginCacheOrphaned $pluginDir) { continue }
         Write-Warning "native plugin also installed: $pluginDir"
         Write-Warning "the same skills will appear twice; remove one method (see README 'Uninstall')"
     }

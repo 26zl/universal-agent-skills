@@ -7,10 +7,13 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 
 - The CI scanner environments move from `.github/scanners/` to `ci/scanners/`, because Dependabot cannot open pull requests that change files under `.github/` for any ecosystem except GitHub Actions.
+- A new push to a pull request cancels the validation, installer-test, skill-scan, and AI_prompts sync runs still in progress for its previous commit. Runs for `main`, tags, and schedules are never cancelled while they run.
 
 ### Fixed
 
 - The AI_prompts export check runs in a workflow that only pull requests trigger, and the weekly check for unexported AI_prompts changes is a workflow of its own, so CodeQL no longer reports a cache-poisoning risk on the default branch.
+- The installers warn about a native plugin beside the direct installation when the plugin cache also holds a version marked `.orphaned_at`, which Claude Code leaves behind after a plugin update. One such marker silenced the warning; only a cache without any unmarked version now counts as uninstalled.
+- `--uninstall --scope project` no longer prints `state target is outside the expected adapter path` once for every skill installed in every other project. Those records belong to the other projects and were always kept; the warning remains for a record below the selected project directory.
 
 ## [0.4.0] - 2026-11-17
 

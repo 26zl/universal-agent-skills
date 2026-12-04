@@ -150,6 +150,16 @@ touch "$plugin_cache/.orphaned_at"
 orphaned_output=$(sh "$ROOT/install.sh" --mode copy --agents codex --skill coding-style 2>&1)
 printf '%s\n' "$orphaned_output" | grep -q 'native plugin also installed' &&
   fail "orphaned plugin cache was reported as a duplicate"
+rm -- "$plugin_cache/.orphaned_at"
+mkdir -p "$plugin_cache/universal-agent-skills/1.0.0" "$plugin_cache/universal-agent-skills/1.1.0"
+touch "$plugin_cache/universal-agent-skills/1.0.0/.orphaned_at"
+updated_output=$(sh "$ROOT/install.sh" --mode copy --agents codex --skill coding-style 2>&1)
+printf '%s\n' "$updated_output" | grep -q 'native plugin also installed' ||
+  fail "live plugin version beside an orphaned one was not reported"
+touch "$plugin_cache/universal-agent-skills/1.1.0/.orphaned_at"
+uninstalled_output=$(sh "$ROOT/install.sh" --mode copy --agents codex --skill coding-style 2>&1)
+printf '%s\n' "$uninstalled_output" | grep -q 'native plugin also installed' &&
+  fail "plugin cache holding only orphaned versions was reported as a duplicate"
 rm -rf -- "$UAS_HOME/.claude/plugins"
 
 sh "$ROOT/install.sh" --uninstall --agents codex --skill coding-style
@@ -179,6 +189,25 @@ sh "$ROOT/install.sh" --mode copy --scope project --project-dir "$project" --age
 [ -f "$project/.claude/skills/verify-changes/SKILL.md" ] || fail "project install missing"
 sh "$ROOT/install.sh" --uninstall --scope project --project-dir "$project" --agents claude
 assert_missing "$project/.claude/skills/verify-changes"
+
+other_project="$TEMP_ROOT/other-project"
+nested_project="$project/nested"
+for project_dir in "$project" "$other_project" "$nested_project"; do
+  mkdir -p "$project_dir"
+  sh "$ROOT/install.sh" --mode copy --scope project --project-dir "$project_dir" --agents claude --skill verify-changes
+done
+project_output=$(sh "$ROOT/install.sh" --uninstall --scope project --project-dir "$project" --agents claude 2>&1)
+assert_missing "$project/.claude/skills/verify-changes"
+[ -f "$other_project/.claude/skills/verify-changes/SKILL.md" ] ||
+  fail "project uninstall removed another project's installation"
+printf '%s\n' "$project_output" | grep -F 'outside the expected adapter path' | grep -Fq '/other-project/' &&
+  fail "project uninstall warned about another project's record"
+printf '%s\n' "$project_output" | grep -F 'outside the expected adapter path' | grep -Fq '/project/nested/' ||
+  fail "project uninstall did not report a record below its own directory"
+sh "$ROOT/install.sh" --uninstall --scope project --project-dir "$other_project" --agents claude
+sh "$ROOT/install.sh" --uninstall --scope project --project-dir "$nested_project" --agents claude
+assert_missing "$other_project/.claude/skills/verify-changes"
+assert_missing "$nested_project/.claude/skills/verify-changes"
 
 dry_home="$TEMP_ROOT/dry-home"
 UAS_HOME="$dry_home" sh "$ROOT/install.sh" --dry-run --agents all

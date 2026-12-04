@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   python-minimum:
     # Python 3.9 builds stop at Ubuntu 24.04, and 3.9 stays the minimum because macOS ships it.
