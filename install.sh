@@ -58,6 +58,7 @@ print_version() {
 staged=
 rollback_dir=
 target=
+lock_dir=
 
 # .uas-tmp and .uas-old hold only managed copies a reinstall can reproduce; .uas-backup holds user data and is never removed here.
 cleanup_staging() {
@@ -74,9 +75,17 @@ cleanup_staging() {
   fi
 }
 
-trap 'cleanup_staging; exit 130' INT
-trap 'cleanup_staging; exit 143' TERM
-trap 'cleanup_staging; exit 129' HUP
+release_lock() {
+  if [ -n "$lock_dir" ]; then
+    rm -rf -- "$lock_dir"
+    lock_dir=
+  fi
+}
+
+trap 'cleanup_staging; release_lock; exit 130' INT
+trap 'cleanup_staging; release_lock; exit 143' TERM
+trap 'cleanup_staging; release_lock; exit 129' HUP
+trap 'release_lock' 0
 
 say() {
   printf '%s\n' "$*"
@@ -344,6 +353,26 @@ state_record() {
   mv "$temp" "$STATE_FILE"
 }
 
+# Concurrent runs would lose state records and race on the same targets, so mutating runs take turns.
+acquire_lock() {
+  [ "$DRY_RUN" -eq 1 ] && return 0
+  mkdir -p "$STATE_HOME"
+  candidate="$STATE_HOME/.lock"
+  waited=0
+  until mkdir "$candidate" 2>/dev/null; do
+    holder=$(cat "$candidate/pid" 2>/dev/null || true)
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+      rm -rf -- "$candidate"
+      continue
+    fi
+    [ "$waited" -lt 60 ] || die "another install is running (remove $candidate if it is stale)"
+    waited=$((waited + 1))
+    sleep 1
+  done
+  lock_dir=$candidate
+  printf '%s\n' "$$" >"$lock_dir/pid"
+}
+
 is_managed_copy() {
   target=$1
   source=$2
@@ -430,7 +459,7 @@ install_one() {
     if [ -e "$target" ] || [ -L "$target" ]; then
       prepare_target "$target" "$source"
     fi
-    ln -s "$source" "$target"
+    ln -sn -- "$source" "$target"
   else
     staged=$(mktemp -d "$parent/.$skill.uas-tmp.XXXXXX") || die "cannot create copy staging directory"
     if ! cp -R "$source/." "$staged/"; then
@@ -545,6 +574,8 @@ uninstall_from_state() {
   fi
   return 0
 }
+
+acquire_lock
 
 if [ "$UNINSTALL" -eq 1 ]; then
   if uninstall_from_state; then

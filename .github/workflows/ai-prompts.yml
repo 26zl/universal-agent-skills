@@ -37,7 +37,7 @@ jobs:
               exit 1
               ;;
           esac
-          if ! printf '%s\n' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+          if ! grep -Eq '^[0-9a-f]{40}$' <<<"$commit"; then
             echo "::error file=ai-prompts.lock::the commit line needs a full AI_prompts commit SHA"
             exit 1
           fi

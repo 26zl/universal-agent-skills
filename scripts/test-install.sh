@@ -297,4 +297,20 @@ sh "$ROOT/install.sh" --uninstall --agents codex --skill coding-style 2>/dev/nul
 [ -f "$target/notes.txt" ] || fail "uninstall removed an unmanaged replacement"
 rm -rf -- "$target"
 
+race_home="$TEMP_ROOT/race-home"
+for _ in 1 2 3 4; do
+  UAS_HOME="$race_home" UAS_STATE_HOME="$TEMP_ROOT/race-state" \
+    sh "$ROOT/install.sh" --agents all --all-skills --mode link >/dev/null 2>&1 &
+done
+wait
+[ -z "$(find "$ROOT/skills" -type l)" ] || fail "concurrent installs linked inside the source skills"
+expected_records=$(($(find "$ROOT/skills" -mindepth 1 -maxdepth 1 -type d | wc -l) * 3))
+[ "$(wc -l <"$TEMP_ROOT/race-state/installed.tsv" | tr -d ' ')" -eq "$expected_records" ] ||
+  fail "concurrent installs lost state records"
+[ ! -e "$TEMP_ROOT/race-state/.lock" ] || fail "installer left its lock behind"
+mkdir "$TEMP_ROOT/race-state/.lock"
+printf '%s\n' 999999 >"$TEMP_ROOT/race-state/.lock/pid"
+UAS_HOME="$race_home" UAS_STATE_HOME="$TEMP_ROOT/race-state" sh "$ROOT/install.sh" --agents codex --skill debug >/dev/null ||
+  fail "a lock left by a dead process blocked the installer"
+
 printf '%s\n' "POSIX installer tests passed."

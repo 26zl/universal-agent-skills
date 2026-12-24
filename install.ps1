@@ -302,175 +302,195 @@ if ($Mode -eq "auto") {
     }
 }
 
-if ($Uninstall) {
-    $state = @(Get-InstalledState)
-    if ($state.Count -eq 0) {
-        Write-Warning "No installer state found; checking current canonical skills only"
-        foreach ($agent in $SelectedAgents) {
-            $relative = if ($Scope -eq "project") { $Adapters[$agent].Project } else { $Adapters[$agent].Global }
-            foreach ($skillDir in $CanonicalSkills) {
-                $target = Join-Path (Join-Path $BaseDir $relative) $skillDir.Name
-                if (Invoke-OwnedTargetRemoval $target $skillDir.FullName) {
-                    if ($DryRun) {
-                        Write-Plan "would unregister [$agent]: $($skillDir.Name)"
-                    } else {
-                        Write-Plan "removed [$agent]: $($skillDir.Name)"
+# Concurrent runs would lose state records and race on the same targets, so mutating runs take turns.
+$InstallLock = $null
+if (-not $DryRun) {
+    New-Item -ItemType Directory -Path $StateHome -Force | Out-Null
+    $lockPath = Join-Path $StateHome ".lock"
+    for ($attempt = 0; $null -eq $InstallLock; $attempt++) {
+        try {
+            $InstallLock = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::OpenOrCreate,
+                [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        } catch [System.IO.IOException] {
+            if ($attempt -ge 60) { throw "Another install is running (lock: $lockPath)" }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+
+try {
+    if ($Uninstall) {
+        $state = @(Get-InstalledState)
+        if ($state.Count -eq 0) {
+            Write-Warning "No installer state found; checking current canonical skills only"
+            foreach ($agent in $SelectedAgents) {
+                $relative = if ($Scope -eq "project") { $Adapters[$agent].Project } else { $Adapters[$agent].Global }
+                foreach ($skillDir in $CanonicalSkills) {
+                    $target = Join-Path (Join-Path $BaseDir $relative) $skillDir.Name
+                    if (Invoke-OwnedTargetRemoval $target $skillDir.FullName) {
+                        if ($DryRun) {
+                            Write-Plan "would unregister [$agent]: $($skillDir.Name)"
+                        } else {
+                            Write-Plan "removed [$agent]: $($skillDir.Name)"
+                        }
                     }
                 }
             }
+            exit 0
         }
+
+        $kept = @()
+        foreach ($entry in $state) {
+            $selected = $entry.scope -eq $Scope -and
+                $SelectedAgents -contains $entry.agent -and
+                ($SkillFilter.Count -eq 0 -or $SkillFilter -contains $entry.skill)
+            if (-not $selected) {
+                $kept += $entry
+                continue
+            }
+            if (-not $Adapters.ContainsKey([string]$entry.agent)) {
+                Write-Warning "State references unsupported agent: $($entry.agent)"
+                $kept += $entry
+                continue
+            }
+            $relative = if ($Scope -eq "project") { $Adapters[$entry.agent].Project } else { $Adapters[$entry.agent].Global }
+            $expected = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $BaseDir $relative) $entry.skill))
+            $recorded = [System.IO.Path]::GetFullPath([string]$entry.target)
+            if ($recorded -ne $expected) {
+                # The state file covers every project, so a project-scope record outside this project belongs to another one.
+                $basePrefix = [System.IO.Path]::GetFullPath((Join-Path $BaseDir ""))
+                if ($Scope -ne "project" -or $recorded.StartsWith($basePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    Write-Warning "State target is outside the expected adapter path: $($entry.target)"
+                }
+                $kept += $entry
+                continue
+            }
+            if (Invoke-OwnedTargetRemoval $entry.target $entry.source) {
+                if ($DryRun) {
+                    Write-Plan "would unregister [$($entry.agent)]: $($entry.skill)"
+                } else {
+                    Write-Plan "removed [$($entry.agent)]: $($entry.skill)"
+                }
+            } else {
+                Write-Warning "Target is no longer owned by this installer: $($entry.target)"
+                $kept += $entry
+            }
+        }
+        Save-InstalledState $kept
         exit 0
     }
 
-    $kept = @()
-    foreach ($entry in $state) {
-        $selected = $entry.scope -eq $Scope -and
-            $SelectedAgents -contains $entry.agent -and
-            ($SkillFilter.Count -eq 0 -or $SkillFilter -contains $entry.skill)
-        if (-not $selected) {
-            $kept += $entry
-            continue
+    $state = @(Get-InstalledState)
+    foreach ($agent in $SelectedAgents) {
+        $relative = if ($Scope -eq "project") { $Adapters[$agent].Project } else { $Adapters[$agent].Global }
+        if ([System.IO.Path]::IsPathRooted($relative) -or $relative -match '(^|[\\/])\.\.([\\/]|$)') {
+            throw "Unsafe adapter path for ${agent}: $relative"
         }
-        if (-not $Adapters.ContainsKey([string]$entry.agent)) {
-            Write-Warning "State references unsupported agent: $($entry.agent)"
-            $kept += $entry
-            continue
-        }
-        $relative = if ($Scope -eq "project") { $Adapters[$entry.agent].Project } else { $Adapters[$entry.agent].Global }
-        $expected = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $BaseDir $relative) $entry.skill))
-        $recorded = [System.IO.Path]::GetFullPath([string]$entry.target)
-        if ($recorded -ne $expected) {
-            # The state file covers every project, so a project-scope record outside this project belongs to another one.
-            $basePrefix = [System.IO.Path]::GetFullPath((Join-Path $BaseDir ""))
-            if ($Scope -ne "project" -or $recorded.StartsWith($basePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-                Write-Warning "State target is outside the expected adapter path: $($entry.target)"
-            }
-            $kept += $entry
-            continue
-        }
-        if (Invoke-OwnedTargetRemoval $entry.target $entry.source) {
-            if ($DryRun) {
-                Write-Plan "would unregister [$($entry.agent)]: $($entry.skill)"
-            } else {
-                Write-Plan "removed [$($entry.agent)]: $($entry.skill)"
-            }
-        } else {
-            Write-Warning "Target is no longer owned by this installer: $($entry.target)"
-            $kept += $entry
-        }
-    }
-    Save-InstalledState $kept
-    exit 0
-}
-
-$state = @(Get-InstalledState)
-foreach ($agent in $SelectedAgents) {
-    $relative = if ($Scope -eq "project") { $Adapters[$agent].Project } else { $Adapters[$agent].Global }
-    if ([System.IO.Path]::IsPathRooted($relative) -or $relative -match '(^|[\\/])\.\.([\\/]|$)') {
-        throw "Unsafe adapter path for ${agent}: $relative"
-    }
-    foreach ($skillDir in $InstallSkills) {
-        $source = $skillDir.FullName
-        $target = Join-Path (Join-Path $BaseDir $relative) $skillDir.Name
-        $currentLink = Get-LinkTarget $target
-        if ($EffectiveMode -eq "link" -and $currentLink -eq [System.IO.Path]::GetFullPath($source)) {
-            Write-Plan "unchanged [$agent]: $($skillDir.Name)"
-        } elseif ($DryRun) {
-            Backup-Or-RemoveTarget $target $source $Force.IsPresent
-            Write-Plan "would install [$agent/$EffectiveMode]: $($skillDir.Name) -> $target"
-        } elseif ($EffectiveMode -eq "link") {
-            Backup-Or-RemoveTarget $target $source $Force.IsPresent
-            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-            New-Item -ItemType SymbolicLink -Path $target -Target $source | Out-Null
-            Write-Plan "installed [$agent/$EffectiveMode]: $($skillDir.Name)"
-        } else {
-            $parent = Split-Path -Parent $target
-            New-Item -ItemType Directory -Path $parent -Force | Out-Null
-            $staged = Join-Path $parent ".$($skillDir.Name).uas-tmp.$([Guid]::NewGuid().ToString('N'))"
-            New-Item -ItemType Directory -Path $staged | Out-Null
-            $rollback = $null
-            $backup = $null
-            try {
-                try {
-                    Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $staged -Recurse -Force
-                    @("managed-by=universal-agent-skills", "source=$source") |
-                        Set-Content -LiteralPath (Join-Path $staged $MarkerName) -Encoding UTF8
-                } catch {
-                    throw "Cannot stage skill copy $($skillDir.Name): $($_.Exception.Message)"
-                }
-
-                if (Test-PathOrLink $target) {
-                    if (Test-OwnedTarget $target $source) {
-                        $rollback = Join-Path $parent ".$($skillDir.Name).uas-old.$([Guid]::NewGuid().ToString('N'))"
-                        New-Item -ItemType Directory -Path $rollback | Out-Null
-                        Move-Item -LiteralPath $target -Destination (Join-Path $rollback "target")
-                    } elseif (-not $Force) {
-                        throw "Refusing to overwrite unmanaged target: $target (use -Force to back it up)"
-                    } else {
-                        $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
-                        $backup = "$target.uas-backup-$stamp.$([Guid]::NewGuid().ToString('N'))"
-                        Move-Item -LiteralPath $target -Destination $backup
-                        Write-Plan "backed up unmanaged target: $backup"
-                    }
-                }
-
-                try {
-                    Move-Item -LiteralPath $staged -Destination $target
-                } catch {
-                    if ($rollback -and (Test-Path -LiteralPath (Join-Path $rollback "target"))) {
-                        Move-Item -LiteralPath (Join-Path $rollback "target") -Destination $target
-                    } elseif ($backup -and (Test-PathOrLink $backup)) {
-                        Move-Item -LiteralPath $backup -Destination $target
-                    }
-                    throw
-                }
-                if ($rollback) {
-                    Remove-Item -LiteralPath $rollback -Recurse -Force -ErrorAction SilentlyContinue
-                }
+        foreach ($skillDir in $InstallSkills) {
+            $source = $skillDir.FullName
+            $target = Join-Path (Join-Path $BaseDir $relative) $skillDir.Name
+            $currentLink = Get-LinkTarget $target
+            if ($EffectiveMode -eq "link" -and $currentLink -eq [System.IO.Path]::GetFullPath($source)) {
+                Write-Plan "unchanged [$agent]: $($skillDir.Name)"
+            } elseif ($DryRun) {
+                Backup-Or-RemoveTarget $target $source $Force.IsPresent
+                Write-Plan "would install [$agent/$EffectiveMode]: $($skillDir.Name) -> $target"
+            } elseif ($EffectiveMode -eq "link") {
+                Backup-Or-RemoveTarget $target $source $Force.IsPresent
+                New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+                New-Item -ItemType SymbolicLink -Path $target -Target $source | Out-Null
                 Write-Plan "installed [$agent/$EffectiveMode]: $($skillDir.Name)"
-            } finally {
-                if (Test-Path -LiteralPath $staged) {
-                    Remove-Item -LiteralPath $staged -Recurse -Force
-                }
-                if ($rollback -and (Test-Path -LiteralPath $rollback)) {
-                    $recoveryTarget = Join-Path $rollback "target"
-                    if ((Test-PathOrLink $recoveryTarget) -and -not (Test-PathOrLink $target)) {
-                        Move-Item -LiteralPath $recoveryTarget -Destination $target -ErrorAction SilentlyContinue
+            } else {
+                $parent = Split-Path -Parent $target
+                New-Item -ItemType Directory -Path $parent -Force | Out-Null
+                $staged = Join-Path $parent ".$($skillDir.Name).uas-tmp.$([Guid]::NewGuid().ToString('N'))"
+                New-Item -ItemType Directory -Path $staged | Out-Null
+                $rollback = $null
+                $backup = $null
+                try {
+                    try {
+                        Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $staged -Recurse -Force
+                        @("managed-by=universal-agent-skills", "source=$source") |
+                            Set-Content -LiteralPath (Join-Path $staged $MarkerName) -Encoding UTF8
+                    } catch {
+                        throw "Cannot stage skill copy $($skillDir.Name): $($_.Exception.Message)"
                     }
-                    if (-not (Test-PathOrLink $recoveryTarget)) {
-                        Remove-Item -LiteralPath $rollback -Recurse -Force
+
+                    if (Test-PathOrLink $target) {
+                        if (Test-OwnedTarget $target $source) {
+                            $rollback = Join-Path $parent ".$($skillDir.Name).uas-old.$([Guid]::NewGuid().ToString('N'))"
+                            New-Item -ItemType Directory -Path $rollback | Out-Null
+                            Move-Item -LiteralPath $target -Destination (Join-Path $rollback "target")
+                        } elseif (-not $Force) {
+                            throw "Refusing to overwrite unmanaged target: $target (use -Force to back it up)"
+                        } else {
+                            $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
+                            $backup = "$target.uas-backup-$stamp.$([Guid]::NewGuid().ToString('N'))"
+                            Move-Item -LiteralPath $target -Destination $backup
+                            Write-Plan "backed up unmanaged target: $backup"
+                        }
+                    }
+
+                    try {
+                        Move-Item -LiteralPath $staged -Destination $target
+                    } catch {
+                        if ($rollback -and (Test-Path -LiteralPath (Join-Path $rollback "target"))) {
+                            Move-Item -LiteralPath (Join-Path $rollback "target") -Destination $target
+                        } elseif ($backup -and (Test-PathOrLink $backup)) {
+                            Move-Item -LiteralPath $backup -Destination $target
+                        }
+                        throw
+                    }
+                    if ($rollback) {
+                        Remove-Item -LiteralPath $rollback -Recurse -Force -ErrorAction SilentlyContinue
+                    }
+                    Write-Plan "installed [$agent/$EffectiveMode]: $($skillDir.Name)"
+                } finally {
+                    if (Test-Path -LiteralPath $staged) {
+                        Remove-Item -LiteralPath $staged -Recurse -Force
+                    }
+                    if ($rollback -and (Test-Path -LiteralPath $rollback)) {
+                        $recoveryTarget = Join-Path $rollback "target"
+                        if ((Test-PathOrLink $recoveryTarget) -and -not (Test-PathOrLink $target)) {
+                            Move-Item -LiteralPath $recoveryTarget -Destination $target -ErrorAction SilentlyContinue
+                        }
+                        if (-not (Test-PathOrLink $recoveryTarget)) {
+                            Remove-Item -LiteralPath $rollback -Recurse -Force
+                        }
                     }
                 }
             }
-        }
 
-        if (-not $DryRun) {
-            $state = @($state | Where-Object { $_.target -ne $target })
-            $state += [pscustomobject]@{
-                scope = $Scope
-                agent = $agent
-                skill = $skillDir.Name
-                mode = $EffectiveMode
-                source = $source
-                target = $target
+            if (-not $DryRun) {
+                $state = @($state | Where-Object { $_.target -ne $target })
+                $state += [pscustomobject]@{
+                    scope = $Scope
+                    agent = $agent
+                    skill = $skillDir.Name
+                    mode = $EffectiveMode
+                    source = $source
+                    target = $target
+                }
+                # Persist per skill so an aborted run never leaves installed targets untracked.
+                Save-InstalledState $state
             }
-            # Persist per skill so an aborted run never leaves installed targets untracked.
-            Save-InstalledState $state
         }
     }
-}
 
-# Native plugin installs live beside the direct install and surface every skill a second time.
-if ($Scope -eq "global") {
-    foreach ($pluginDir in @(
-        (Join-Path $UserHome ".claude/plugins/cache/universal-agent-skills"),
-        (Join-Path $UserHome ".codex/plugins/cache/universal-agent-skills"),
-        (Join-Path $UserHome ".copilot/installed-plugins/universal-agent-skills"))) {
-        if (-not (Test-Path -LiteralPath $pluginDir -PathType Container)) { continue }
-        if (Test-PluginCacheOrphaned $pluginDir) { continue }
-        Write-Warning "native plugin also installed: $pluginDir"
-        Write-Warning "the same skills will appear twice; remove one method (see README 'Uninstall')"
+    # Native plugin installs live beside the direct install and surface every skill a second time.
+    if ($Scope -eq "global") {
+        foreach ($pluginDir in @(
+            (Join-Path $UserHome ".claude/plugins/cache/universal-agent-skills"),
+            (Join-Path $UserHome ".codex/plugins/cache/universal-agent-skills"),
+            (Join-Path $UserHome ".copilot/installed-plugins/universal-agent-skills"))) {
+            if (-not (Test-Path -LiteralPath $pluginDir -PathType Container)) { continue }
+            if (Test-PluginCacheOrphaned $pluginDir) { continue }
+            Write-Warning "native plugin also installed: $pluginDir"
+            Write-Warning "the same skills will appear twice; remove one method (see README 'Uninstall')"
+        }
     }
-}
 
-Write-Plan "done"
+    Write-Plan "done"
+} finally {
+    if ($InstallLock) { $InstallLock.Dispose() }
+}

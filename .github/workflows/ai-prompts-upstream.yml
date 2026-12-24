@@ -29,7 +29,7 @@ jobs:
         run: |
           set -eu
           commit=$(awk '$1 == "commit" { print $2 }' ai-prompts.lock)
-          if ! printf '%s\n' "$commit" | grep -Eq '^[0-9a-f]{40}$'; then
+          if ! grep -Eq '^[0-9a-f]{40}$' <<<"$commit"; then
             echo "::error file=ai-prompts.lock::the commit line needs a full AI_prompts commit SHA"
             exit 1
           fi

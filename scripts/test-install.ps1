@@ -308,6 +308,22 @@ esac
     Assert-True (($stackOutput -join "`n") -match "audit complete; no changes were made") "Bootstrap did not run the agent stack audit"
     Assert-True (-not (Test-Path $bootstrapHome)) "Agent stack dry-run wrote to the test home"
 
+    $raceHome = Join-Path $TempRoot "race-home"
+    $env:UAS_HOME = $raceHome
+    $env:UAS_STATE_HOME = Join-Path $TempRoot "race-state"
+    $shell = (Get-Process -Id $PID).Path
+    $runs = 1..4 | ForEach-Object {
+        Start-Process -FilePath $shell -PassThru -NoNewWindow -ArgumentList @(
+            "-NoProfile", "-File", (Join-Path $Root "install.ps1"), "-Mode", "copy",
+            "-Agents", "codex,claude,opencode", "-AllSkills")
+    }
+    $runs | Wait-Process
+    $raceState = @(Get-Content -LiteralPath (Join-Path $env:UAS_STATE_HOME "installed.json") -Raw | ConvertFrom-Json)
+    $skillCount = @(Get-ChildItem -LiteralPath (Join-Path $Root "skills") -Directory).Count
+    Assert-True ($raceState.Count -eq 3 * $skillCount) "Concurrent installs lost state records"
+    $env:UAS_HOME = Join-Path $TempRoot "home"
+    $env:UAS_STATE_HOME = Join-Path $TempRoot "state"
+
     Write-Output "PowerShell installer tests passed."
 } finally {
     Remove-Item Env:UAS_CLAUDE_COMMAND -ErrorAction SilentlyContinue
