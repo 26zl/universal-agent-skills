@@ -1,6 +1,6 @@
 # Written by scripts/export-skills.py in AI_prompts; rerun the export instead of editing.
 source https://github.com/26zl/AI_prompts
-commit b576c89f7ab089b7ef78c88538af2784d96443ae
+commit 083a6493be64a04b9d9fce4794bc5c4649bab736
 skill accessibility-audit
 skill ai-feature-review
 skill api-design-review

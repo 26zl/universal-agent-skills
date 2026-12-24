@@ -59,7 +59,7 @@ The checklist is written for web apps and APIs. For other project types, mark ir
 
 ### Authentication
 
-10. **Weak authentication**: password rules follow current NIST SP 800-63B guidance (length over complexity, blocking known-breached passwords, no forced periodic changes); no auth bypass flags, test backdoors or hardcoded users.
+10. **Weak authentication**: password rules follow current NIST SP 800-63B-4 guidance (length over complexity, no composition rules, blocking known-compromised passwords, no forced periodic changes); no auth bypass flags, test backdoors or hardcoded users.
 11. ★ **Password storage**: Argon2id, scrypt or bcrypt (PBKDF2 only where mandated) with unique salts; never plaintext, reversible encryption or fast hashes such as MD5 or SHA-256. Prefer an established auth library or provider over custom code.
 12. ★ **Brute-force protection**: rate limiting, lockout or backoff on login, one-time codes, password reset and signup.
 13. ★ **Bot protection**: a challenge (CAPTCHA or similar) or equivalent protection on signup, login, contact and other forms that can be abused.

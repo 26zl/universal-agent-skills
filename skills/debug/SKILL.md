@@ -39,7 +39,7 @@ Text given with the skill invocation overrides these defaults.
 
 1. **Restate the problem** in one or two sentences: the symptom, the expected behavior and the scope.
 2. **Reproduce it**, preferably as a failing test or a minimal script. If you cannot reproduce it, say what you tried and what would be needed.
-3. **Gather evidence**: the relevant code paths, logs, stack traces, recent changes (`git log`, `git diff`, or `git bisect` when a known good version exists), configuration, and differences between environments.
+3. **Gather evidence**: the relevant code paths, logs, stack traces, recent changes (`git log`, `git diff`, or `git bisect` in a separate `git worktree` or clean copy when a known good version exists, never over uncommitted changes), configuration, and differences between environments.
 4. **List hypotheses**, most likely first, each with the evidence for and against it.
 5. **Test the hypotheses one at a time** with the smallest experiment that tells them apart: logging, a debugger, a focused test, or changing a single variable. Never change several things at once.
 6. **Identify the root cause** and explain the chain from trigger to symptom. Keep asking "why" until you reach something that can be fixed at the right level.
