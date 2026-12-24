@@ -27,7 +27,7 @@ Focus can also be a specific area, feature or question. Depth can be `overview` 
 
 ## Working environment
 
-- **With access to the project** (a coding agent such as Claude Code, Codex, Cursor, Gemini CLI or GitHub Copilot): explore it yourself, and run the setup and test commands where that is safe.
+- **With access to the project** (a coding agent such as Claude Code, Codex, Cursor, Gemini CLI or GitHub Copilot): explore it yourself, and run the documented test and build commands only where that is safe and leaves the working tree unchanged (for example in a temporary copy).
 - **Without access** (a plain chat): ask for the file tree, README, dependency manifests, main entry points and configuration files first, then for the specific files you need.
 
 ## How to work

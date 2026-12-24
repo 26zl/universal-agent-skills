@@ -27,7 +27,7 @@ Text given with the skill invocation overrides these defaults.
 
 ## Working environment
 
-- **With access to the project** (a coding agent such as Claude Code, Codex, Cursor, Gemini CLI or GitHub Copilot): read the infrastructure code, lockfiles and documentation; run linters, validators and plan or check modes that are already available and do not touch real systems (for example `terraform validate`, `terraform plan` against a non-production workspace if credentials are already configured, `ansible-playbook --check`, `docker build`, `helm template`, `kubeconform`, `nix flake check`). Never run `apply`, `up`, `deploy`, a playbook without `--check`, or anything against production.
+- **With access to the project** (a coding agent such as Claude Code, Codex, Cursor, Gemini CLI or GitHub Copilot): read the infrastructure code, lockfiles and documentation; read the configuration before running anything, because validators, `docker build`, `nix flake check` and `terraform plan` can execute code from the repository (build steps, `external` data sources, provider plugins). Run linters and validators that are already available and cannot reach real systems (for example `terraform validate`, `helm template`, `kubeconform`, `hadolint`); run builds only in an isolated environment. `terraform plan` and `ansible-playbook --check` connect to real systems, so run them only with explicit authorization, against non-production credentials or a local or disposable inventory. Never run `apply`, `up`, `deploy`, a playbook without `--check`, or anything against production.
 - **Without access** (a plain chat): ask me for the infrastructure files, the directory layout, the CI pipeline definitions, and a description of the environments and cloud accounts. Mark what you cannot see as "Not verified".
 
 ## How to work
@@ -92,7 +92,7 @@ Text given with the skill invocation overrides these defaults.
 
 ### Tool-specific checks
 
-31. **Terraform and OpenTofu**: `required_version` and provider constraints set, `.terraform.lock.hcl` committed, `terraform fmt` and `validate` clean, no `local-exec` doing hidden work, data sources rather than hardcoded IDs, policy checks (for example tflint, Checkov, Trivy or tfsec) in CI.
+31. **Terraform and OpenTofu**: `required_version` and provider constraints set, `.terraform.lock.hcl` committed, `terraform fmt` and `validate` clean, no `local-exec` doing hidden work, data sources rather than hardcoded IDs, policy checks (for example tflint, Checkov or Trivy, which has replaced tfsec) in CI.
 32. **Ansible**: `ansible-lint` clean, fully qualified collection names, modules instead of `shell` and `command` where a module exists, `changed_when` and `failed_when` on command tasks, handlers for restarts, `no_log` on tasks with secrets, check mode supported, tags and role structure consistent, inventories without secrets, Molecule or similar tests for roles.
 33. **Kubernetes and Helm**: manifests validated (`kubeconform`, `kube-linter` or equivalent), charts with pinned versions and a values schema, no secrets in values files, `helm template` renders cleanly.
 34. **Docker and Compose**: `hadolint` clean, Compose files without host networking or privileged mode, named volumes for data, healthchecks defined, no `restart: always` masking crash loops without monitoring.

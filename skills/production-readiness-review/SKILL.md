@@ -110,7 +110,7 @@ Make safe, contained fixes directly when they do not change intended behavior. Y
 
 - simplify needlessly complicated code
 - remove verified dead code and verified unused dependencies without changing behavior
-- remove verified unnecessary files and documents
+- remove verified unnecessary files and documents, after reading them: keep anything a person wrote on purpose (notes, data, plans) and list it for me instead
 - fix bugs, documentation and configuration
 - shorten or remove unnecessary comments
 
