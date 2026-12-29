@@ -4,14 +4,29 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/sync_hooks.py` also registers the guard for Codex, in `~/.codex/hooks.json`, and for Copilot CLI, in `~/.copilot/hooks/universal-agent-skills.json`, or below `CODEX_HOME` and `COPILOT_HOME` when they are set. Without `--agent` it now covers all four clients, so `--check` reports drift on a machine that has only the two old ones. Codex runs the hook only after you have trusted it in `/hooks`.
+- `evals/cases.md` holds 20 synthetic cases for the core skills, and `evals/results/` the first runs. CONTRIBUTING.md says when to use them.
+- `scripts/validate.py` fails when a skill is not mentioned in the README.
+
 ### Changed
 
+- `destructive-ops-approval` says which work needs no approval, and that such work is done without a plan for rollback. A local branch with commits that exist nowhere else, or an ignored folder with files that no build creates, still waits for approval.
+- `docs-consolidation` asks for each fact in one file, with a link everywhere else.
+- `verify-changes` treats reading the diff as the whole verification when only prose changed, and asks for a check against the project when a document gets a new command, path, or value.
+- `supply-chain-pinning` forbids hashes and digests from memory, and asks for a marked placeholder and the command that finds the right one.
+- The README lists the review and workflow skills in a table that the AI_prompts export writes and the `AI_prompts sync` workflow compares, instead of naming and counting them by hand.
 - The CI scanner environments move from `.github/scanners/` to `ci/scanners/`, because Dependabot cannot open pull requests that change files under `.github/` for any ecosystem except GitHub Actions.
 - A new push to a pull request cancels the validation, installer-test, skill-scan, and AI_prompts sync runs still in progress for its previous commit. Runs for `main`, tags, and schedules are never cancelled while they run.
 - The profile's upstream pins move to newer reviewed sources: Humanizer (`blader/humanizer`) to 4.0.0 at commit `a32f244`, Frontend Design (`anthropics/claude-plugins-official`) to commit `0fbfda5` with its skill unchanged, the `skills` CLI to 1.9.1, Context7 MCP to 4.9.1, and Playwright MCP to 0.0.86. Humanizer 4.0.0 adds a specific detail it knows to be true where a text is generic, which earlier versions forbade.
 
 ### Fixed
 
+- The guard reads only the added lines of a patch. Codex sends every edit as a patch, so the guard blocked the removal of a leaked key there, and an edit on a line beside one.
+- The guard sees file changes in Copilot CLI, which uses other field names, so it no longer lets a key through there. Copilot now also gets the reason for a block, and the hook command under the name it reads on Windows.
+- `scripts/sync_hooks.py` goes on with the other clients when it cannot read the file of one, and then exits 1. It no longer crashes on `"hooks": null`, and `--uninstall` no longer rewrites a file that never had the guard.
+- The README says that the native plugin brings the guard to Codex and Copilot CLI. It loaded there before too, and the table said that it did not.
 - The AI_prompts export check runs in a workflow that only pull requests trigger, and the weekly check for unexported AI_prompts changes is a workflow of its own, so CodeQL no longer reports a cache-poisoning risk on the default branch.
 - The installers warn about a native plugin beside the direct installation when the plugin cache also holds a version marked `.orphaned_at`, which Claude Code leaves behind after a plugin update. One such marker silenced the warning; only a cache without any unmarked version now counts as uninstalled.
 - Two installer runs at the same time no longer lose state records or, in link mode, create a stray `skills/<name>/<name>` link inside the source skill. Mutating runs now take a lock in the state directory (a lock left by a dead process is ignored) and link creation refuses an existing target.

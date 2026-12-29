@@ -271,6 +271,15 @@ def validate_ai_prompts_lock(path: Path, skills_dir: Path) -> list[str]:
     return errors
 
 
+def validate_readme(path: Path, skill_names: list[str]) -> list[str]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"{path}: {exc}"]
+    missing = [name for name in skill_names if f"`{name}`" not in text]
+    return [f"{path}: must mention {', '.join(missing)}"] if missing else []
+
+
 def validate_profiles() -> list[str]:
     errors: list[str] = []
     profiles_dir = ROOT / "profiles"
@@ -294,7 +303,9 @@ def main() -> int:
         errors.append(f"{SKILLS}: no skills found")
     for path in skill_dirs:
         errors.extend(validate_skill(path))
-    errors.extend(validate_manifests([path.name for path in skill_dirs]))
+    skill_names = [path.name for path in skill_dirs]
+    errors.extend(validate_manifests(skill_names))
+    errors.extend(validate_readme(ROOT / "README.md", skill_names))
     errors.extend(validate_adapters())
     errors.extend(validate_profiles())
     errors.extend(validate_ai_prompts_lock(ROOT / "ai-prompts.lock", SKILLS))

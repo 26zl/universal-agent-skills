@@ -2,6 +2,7 @@
 
 - Keep canonical skills under `skills/<name>/SKILL.md`; do not maintain divergent agent-specific copies.
 - Never edit a skill listed in `ai-prompts.lock` here; change it in AI_prompts and rerun its `scripts/export-skills.py`.
+- When new wording in a skill should change behavior, run the matching cases in `evals/cases.md` on the old and the new wording, and never change an expectation to match an answer.
 - Keep installer behavior idempotent and refuse unmanaged conflicts unless `--force` is explicit.
 - Prefer self-explanatory code. Add comments only for non-obvious intent, invariants, constraints, workarounds, security boundaries, or surprising tradeoffs.
 - Keep comments factual, neutral, and normally one sentence. Never narrate prompts, AI use, the user-agent collaboration, debugging history, or obvious code behavior.

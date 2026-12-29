@@ -28,55 +28,15 @@ The installers are idempotent, support symbolic links or copies, track what they
 
 ```text
 .
-├── skills/                         # Canonical Agent Skills
-│   ├── accessibility-audit/
-│   ├── ai-feature-review/
-│   ├── api-design-review/
-│   ├── architecture-review/
-│   ├── cli-and-scripts-audit/
-│   ├── coding-style/
-│   ├── data-audit/
-│   ├── data-minimization/
-│   ├── debug/
-│   ├── describe-changes/
-│   ├── destructive-ops-approval/
-│   ├── docs-consolidation/
-│   ├── explain-codebase/
-│   ├── full-project-audit/
-│   ├── implement-feature/
-│   ├── improve-prompt/
-│   ├── incident-response/
-│   ├── infrastructure-audit/
-│   ├── legal-compliance-review/
-│   ├── license-compliance/
-│   ├── no-ai-traces/
-│   ├── operations-audit/
-│   ├── performance-audit/
-│   ├── prepare-release/
-│   ├── production-readiness-review/
-│   ├── refactor/
-│   ├── repository-audit/
-│   ├── review-code/
-│   ├── secret-hygiene/
-│   ├── security-audit/
-│   ├── simplify-code/
-│   ├── start-project/
-│   ├── supply-chain-pinning/
-│   ├── surgical-implementation/
-│   ├── threat-model/
-│   ├── upgrade-dependencies/
-│   ├── ux-review/
-│   ├── verify-changes/
-│   ├── write-agent-instructions/
-│   ├── write-docs/
-│   └── write-tests/
+├── skills/                         # Canonical Agent Skills, one folder each
 ├── profiles/default.json           # Desired external plugin/skill stack
 ├── ai-prompts.lock                 # AI_prompts commit and the skills generated from it
 ├── adapters/agents.tsv             # Agent discovery paths
 ├── .claude-plugin/                 # Claude plugin + marketplace metadata
 ├── .codex-plugin/                  # Codex plugin metadata
 ├── .agents/plugins/marketplace.json
-├── hooks/                          # Shared guard + Claude Code and OpenCode adapters
+├── hooks/                          # Shared guard, its hook file, and the OpenCode adapter
+├── evals/                          # Cases and results for the core skills
 ├── install.sh / install.ps1        # Local install, sync, and uninstall
 ├── bootstrap.sh / bootstrap.ps1    # Clone/update + install
 ├── scripts/sync_instructions.py    # Safe global instruction merge/remove
@@ -94,7 +54,46 @@ The installers are idempotent, support symbolic links or copies, track what they
 
 `secret-hygiene`, `data-minimization`, `supply-chain-pinning`, `destructive-ops-approval`, and `license-compliance` form a workplace governance set: secret values never enter code or output, real personal data stays out of tests and logs, dependencies are justified and pinned, irreversible operations wait for explicit approval, and third-party code enters only with a compatible license and preserved attribution.
 
-The remaining 30 skills are task-shaped reviews and workflows generated from the [AI_prompts](https://github.com/26zl/AI_prompts) collection, which stays their source of truth. `full-project-audit`, `production-readiness-review`, `security-audit`, `threat-model`, `legal-compliance-review`, `accessibility-audit`, `ux-review`, `performance-audit`, `operations-audit`, `infrastructure-audit`, `data-audit`, `api-design-review`, `architecture-review`, `ai-feature-review`, `cli-and-scripts-audit` and `repository-audit` review a project; `start-project`, `implement-feature`, `debug`, `write-tests`, `refactor`, `review-code`, `explain-codebase`, `write-docs`, `upgrade-dependencies`, `describe-changes`, `prepare-release` and `incident-response` do the work; `improve-prompt` and `write-agent-instructions` help with prompts and agent setup. Each starts with a Settings block, for example `Mode: report`; text given with the invocation overrides it, and reviews default to read-only or to contained fixes that are never committed. Edit these skills in AI_prompts and regenerate them with its `scripts/export-skills.py`; the copies here are not edited directly. `ai-prompts.lock` records the AI_prompts commit they were exported from and which skills are generated. CI fails when they differ from what that commit exports, and a weekly job opens an issue when AI_prompts has changes that are not exported yet.
+The other skills are task-shaped reviews and workflows generated from the [AI_prompts](https://github.com/26zl/AI_prompts) collection, which stays their source of truth. Each starts with a Settings block, for example `Mode: report`; text given with the invocation overrides it, and reviews default to read-only or to contained fixes that are never committed.
+
+<!-- ai-prompts:start -->
+
+| Skill | What it does |
+| --- | --- |
+| `full-project-audit` | Score every area of a project and plan the remaining checks |
+| `production-readiness-review` | Decide whether a project is ready for production |
+| `security-audit` | Find exploitable vulnerabilities with a 76-item checklist |
+| `threat-model` | Map design-level threats, controls and mitigations |
+| `legal-compliance-review` | Catch privacy, consumer-protection, marketing and licensing risks |
+| `accessibility-audit` | Audit against every WCAG 2.2 A and AA criterion |
+| `ux-review` | Check usability, states, copy, emails, localization and CLI ergonomics |
+| `performance-audit` | Find and fix the bottlenecks that matter, with measurements |
+| `operations-audit` | Check observability, deployments, backups, recovery and resilience |
+| `infrastructure-audit` | Review IaC, containers, Kubernetes, Nix and CI without applying |
+| `data-audit` | Review schemas, migrations, queries, integrity, backups and pipelines |
+| `api-design-review` | Review REST, GraphQL, gRPC, realtime, webhook and SDK surfaces |
+| `architecture-review` | Assess structure, risks and technical debt with a prioritized plan |
+| `ai-feature-review` | Review AI features for reliability, evaluation, safety, privacy and cost |
+| `cli-and-scripts-audit` | Make CLIs, shell and PowerShell scripts safe and portable |
+| `repository-audit` | Check docs, licensing, metadata, history, automation and releases |
+| `start-project` | Scaffold a project with its whole baseline in place |
+| `implement-feature` | Plan, build, test and verify a feature |
+| `debug` | Find the root cause and fix it properly |
+| `write-tests` | Add tests that catch real bugs |
+| `refactor` | Make code simpler without changing behavior |
+| `review-code` | Review a diff, branch or pull request |
+| `explain-codebase` | Get an onboarding guide to an unfamiliar project |
+| `write-docs` | Make the README and docs accurate and useful |
+| `upgrade-dependencies` | Upgrade packages and runtimes safely, security fixes first |
+| `describe-changes` | Write commit messages and pull request descriptions |
+| `prepare-release` | Decide the version, write the changelog and verify artifacts |
+| `incident-response` | Stabilize, diagnose, then write a blameless postmortem |
+| `improve-prompt` | Turn any prompt into a clear, model-agnostic one |
+| `write-agent-instructions` | Write an accurate AGENTS.md or CLAUDE.md for a repository |
+
+<!-- ai-prompts:end -->
+
+Edit these skills in AI_prompts and regenerate them with its `scripts/export-skills.py`; the copies here and the table above are not edited directly. `ai-prompts.lock` records the AI_prompts commit they were exported from and which skills are generated. CI fails when they differ from what that commit exports, and a weekly job opens an issue when AI_prompts has changes that are not exported yet.
 
 ## Supported targets
 
@@ -118,9 +117,9 @@ cd universal-agent-skills
 ./bootstrap.sh
 ```
 
-The default is a global symbolic-link installation of the 11 core skills for Codex/GitHub Copilot, Claude Code, and OpenCode. Editing a canonical skill updates every linked agent immediately.
+The default is a global symbolic-link installation of the core skills for Codex/GitHub Copilot, Claude Code, and OpenCode. Editing a canonical skill updates every linked agent immediately.
 
-The 30 review and workflow skills from AI_prompts are task-shaped, so a plain install leaves them out of every session. Add them per project where they are needed, by name or all at once:
+The review and workflow skills from AI_prompts are task-shaped, so a plain install leaves them out of every session. Add them per project where they are needed, by name or all at once:
 
 ```bash
 ./install.sh --scope project --project-dir ~/path/to/project --skill security-audit --skill threat-model
@@ -144,7 +143,7 @@ Install only selected agents or skills:
 ./install.sh --skill coding-style
 ```
 
-Every installed skill adds its name and description to each session of that agent: the 11 core skills about 4,200 characters, and the 30 generated ones about 7,800 more, on the order of 1,000 and 2,000 tokens.
+Every installed skill adds its name and description to each session of that agent: about 4,000 characters for the core skills and about 8,000 more for the generated ones, on the order of 1,000 and 2,000 tokens.
 
 Install into the current project instead of the user profile:
 
@@ -268,9 +267,9 @@ A skill is model-invoked: only its name and description reach the system prompt,
 | `verify-changes` | — | — |
 | `docs-consolidation` | — | — |
 
-The empty cells are deliberate. Whether a comment earns its place, whether a record is real or synthetic, whether a license is compatible, and whether a change is minimal are judgments no pattern decides; a regex that guessed at them would block correct work and be switched off within a day. Those skills stay advisory. The 30 review and workflow skills from AI_prompts are advisory by construction: none has an instruction block or a guard rule, and each carries its own safety boundaries in its body.
+The empty cells are deliberate. Whether a comment earns its place, whether a record is real or synthetic, whether a license is compatible, and whether a change is minimal are judgments no pattern decides; a regex that guessed at them would block correct work and be switched off within a day. Those skills stay advisory. The review and workflow skills from AI_prompts are advisory by construction: none has an instruction block or a guard rule, and each carries its own safety boundaries in its body.
 
-The guard reads a `PreToolUse` payload and exits 2 to block, returning the reason to the agent. Any malformed input exits 0, so a broken guard never stops legitimate work. Values shaped as placeholders are exempt from the secret rules, which is what the `secret-hygiene` skill already requires of examples.
+The guard reads a `PreToolUse` payload and exits 2 to block, returning the reason to the agent. In a patch it reads only the added lines, so removing a leaked key is not blocked. Any malformed input exits 0, so a broken guard never stops legitimate work. Values shaped as placeholders are exempt from the secret rules, which is what the `secret-hygiene` skill already requires of examples.
 
 Destructive commands are blocked rather than forbidden: the block is what forces the approval conversation the skill asks for. After the user approves, the agent re-runs the command prefixed with `UAS_ALLOW=1`, which releases only the destructive rules and leaves the marker visible in the transcript.
 
@@ -280,15 +279,17 @@ Prefer the marker on its own line above the quoted violation. A code formatter t
 
 Command rules match raw text, so a destructive command quoted inside a string — `echo "never run git push --force"` — is blocked as well. The same `UAS_ALLOW=1` prefix clears it. Shell-accurate quote parsing would remove that case at the cost of a parser that fails open on the constructs it does not model, which is the worse trade for a guard.
 
-Claude Code plugin installs load `hooks/hooks.json` automatically. A symlink or copy install has no plugin root, so the hook is registered in `~/.claude/settings.json` instead. OpenCode loads a shim from its plugin directory that re-exports the plugin from this checkout:
+The native plugin brings the guard along in Claude Code, Codex, and Copilot CLI, which all load `hooks/hooks.json`. A symlink or copy install has no plugin root, so the hook is registered in each client's own file instead: `~/.claude/settings.json`, `~/.codex/hooks.json`, and `~/.copilot/hooks/universal-agent-skills.json`, with `CODEX_HOME` and `COPILOT_HOME` respected. OpenCode loads a shim from its plugin directory that re-exports the plugin from this checkout:
 
 ```bash
-python3 scripts/sync_hooks.py                      # audit both
-python3 scripts/sync_hooks.py --apply              # register both
+python3 scripts/sync_hooks.py                      # audit all four
+python3 scripts/sync_hooks.py --apply              # register all four
 python3 scripts/sync_hooks.py --agent opencode     # limit to one
 ```
 
 Registration is idempotent, preserves hooks it does not own, refuses to replace an unmanaged plugin file, and is removed with `--uninstall --apply`.
+
+**Codex runs a hook only after you have trusted it.** Open `/hooks` in Codex once after installing the plugin or registering the guard, and again when Codex asks after an update. Until then every call goes through, and `codex exec` does not say that a hook was skipped.
 
 ### Portability of each layer
 
@@ -296,11 +297,11 @@ Registration is idempotent, preserves hooks it does not own, refuses to replace 
 | --- | --- | --- | --- | --- |
 | Skills | Yes | Yes | Yes | Yes |
 | Instruction block | Yes | Yes | Yes | Yes |
-| Guard | No | Yes | Yes | No |
+| Guard | Yes, once trusted | Yes | Yes | Yes, in the CLI |
 
-The guard reaches as far as each agent offers an interception point: Claude Code through a `PreToolUse` hook, OpenCode through a plugin's `tool.execute.before`. Codex and Copilot CLI document no equivalent in [Agent compatibility](docs/agent-compatibility.md), so the instruction block is the strongest layer there — run `sync_instructions.py` without `--agent` to cover all four rather than the one in front of you.
+The guard reaches as far as each agent offers an interception point: Claude Code, Codex, and Copilot CLI through a `PreToolUse` hook, OpenCode through a plugin's `tool.execute.before`. [Agent compatibility](docs/agent-compatibility.md) has the versions it was tried on and what it does not see. Copilot in an editor and other clients have only the instruction block, so run `sync_instructions.py` without `--agent` to cover every client rather than the one in front of you.
 
-Both guards run the same `hooks/guard.py`; `hooks/opencode-guard.js` only maps OpenCode's tool names and camel-cased arguments onto the same payload. Keeping one rule set in one language is what stops the two from drifting apart. On OpenCode the mapping covers `bash`, `edit`, and `write`, the tools whose argument shapes its documentation makes observable.
+Every client runs the same `hooks/guard.py`; `hooks/opencode-guard.js` only maps OpenCode's tool names and camel-cased arguments onto the same payload. Keeping one rule set in one language is what stops the clients from drifting apart. On OpenCode the mapping covers `bash`, `edit`, and `write`, the tools whose argument shapes its documentation makes observable.
 
 See [Plugin stack](docs/plugin-stack.md) for the complete inventory, risk notes, and the patterns adopted from the reviewed repositories.
 
@@ -335,7 +336,7 @@ State is stored under:
 
 Direct skill installation is the most portable option. Native plugins are useful when an agent should manage the bundle as a versioned package.
 
-The native plugin bundles all 41 skills, including the 30 review and workflow skills; the direct installer is the leaner choice.
+The native plugin bundles every skill, including the review and workflow skills; the direct installer is the leaner choice.
 
 Use one method per machine: combining the native plugin with a direct installation surfaces the same skills twice. Plugin-provided skills are namespaced by the client, so neither copy overrides the other; they simply both appear. The installer warns when it finds a native plugin beside the direct installation, but it never removes the plugin for you.
 

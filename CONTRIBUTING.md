@@ -11,7 +11,8 @@ Contributions should keep the canonical skill format portable and the installati
 5. Add `scripts/`, `references/`, or `assets/` only when the skill uses them.
 6. Avoid product-only frontmatter in canonical skills. Put UI metadata under `agents/`.
 7. Apply the `coding-style` guidance to bundled code.
-8. Add a new skill to `defaultPrompt` in `.codex-plugin/plugin.json`; validation fails while a skill is missing there. The exporter does this for generated skills.
+8. Add a new skill to `defaultPrompt` in `.codex-plugin/plugin.json` and describe it in `README.md`; validation fails while a skill is missing from either. The exporter does both for generated skills.
+9. When new wording should change what an agent does, run the cases in [`evals/cases.md`](evals/cases.md) that cover the skill on the old and the new wording, and save what you saw under `evals/results/`, failures included.
 
 ## Skills generated from AI_prompts
 
@@ -21,7 +22,7 @@ The skills listed in `ai-prompts.lock` come from [AI_prompts](https://github.com
 scripts/export-skills.py <path-to-this-checkout>
 ```
 
-The export rewrites those skills and their `defaultPrompt` lines in `.codex-plugin/plugin.json`, removes skills whose prompt was deleted, and records the commit and the generated skills in `ai-prompts.lock`. The `AI_prompts sync` workflow fails while the lock names uncommitted AI_prompts changes or the files differ from what that commit exports. The installers treat every skill that is not in the lock as a core skill.
+The export rewrites those skills, their `defaultPrompt` lines in `.codex-plugin/plugin.json` and the table between the `ai-prompts` markers in `README.md`, removes skills whose prompt was deleted, and records the commit and the generated skills in `ai-prompts.lock`. The `AI_prompts sync` workflow fails while the lock names uncommitted AI_prompts changes or the files differ from what that commit exports. The installers treat every skill that is not in the lock as a core skill.
 
 Do not add a README, changelog, or installation guide inside an individual skill. Repository-level documentation belongs at the repository root or under `docs/`.
 
