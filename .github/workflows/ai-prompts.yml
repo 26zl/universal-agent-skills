@@ -7,6 +7,7 @@ on:
       - "skills/**"
       - "ai-prompts.lock"
       - ".codex-plugin/plugin.json"
+      - "README.md"
       - ".github/workflows/ai-prompts.yml"
 
 permissions:
@@ -54,10 +55,10 @@ jobs:
         run: |
           set -eu
           python3 .ai-prompts/scripts/export-skills.py "$GITHUB_WORKSPACE"
-          changes=$(git status --porcelain -- skills .codex-plugin/plugin.json ai-prompts.lock)
+          changes=$(git status --porcelain -- skills .codex-plugin/plugin.json ai-prompts.lock README.md)
           if [ -n "$changes" ]; then
             printf '%s\n' "$changes"
-            git diff --stat -- skills .codex-plugin/plugin.json ai-prompts.lock
+            git diff --stat -- skills .codex-plugin/plugin.json ai-prompts.lock README.md
             echo "::error::generated files differ from AI_prompts at the recorded commit; change them in AI_prompts and rerun scripts/export-skills.py"
             exit 1
           fi

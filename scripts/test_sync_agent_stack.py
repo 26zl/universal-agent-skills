@@ -132,6 +132,18 @@ class AgentStackTests(unittest.TestCase):
                     errors = repository_validate.validate_ai_prompts_lock(lock, skills)
                     self.assertTrue(any(message in error for error in errors), errors)
 
+    def test_readme_must_mention_every_skill(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            readme = Path(temporary) / "README.md"
+            readme.write_text("| `alpha` | Runs beta. |\n", encoding="utf-8")
+            self.assertEqual(repository_validate.validate_readme(readme, ["alpha"]), [])
+            errors = repository_validate.validate_readme(readme, ["alpha", "beta"])
+            self.assertEqual(len(errors), 1)
+            self.assertIn("must mention beta", errors[0])
+            self.assertTrue(
+                repository_validate.validate_readme(readme.with_name("missing.md"), [])
+            )
+
     def test_marketplace_sources_reject_unsafe_values(self) -> None:
         profile = copy.deepcopy(self.profile)
         profile["claude"]["marketplaces"][0]["source"] = (
