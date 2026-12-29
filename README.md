@@ -82,6 +82,7 @@ The other skills are task-shaped reviews and workflows generated from the [AI_pr
 | `write-tests` | Add tests that catch real bugs |
 | `refactor` | Make code simpler without changing behavior |
 | `review-code` | Review a diff, branch or pull request |
+| `finish-pull-request` | Get an open pull request ready for a merge decision |
 | `explain-codebase` | Get an onboarding guide to an unfamiliar project |
 | `write-docs` | Make the README and docs accurate and useful |
 | `upgrade-dependencies` | Upgrade packages and runtimes safely, security fixes first |
@@ -143,7 +144,7 @@ Install only selected agents or skills:
 ./install.sh --skill coding-style
 ```
 
-Every installed skill adds its name and description to each session of that agent: about 4,000 characters for the core skills and about 8,000 more for the generated ones, on the order of 1,000 and 2,000 tokens.
+Every installed skill adds its name and description to each session of that agent: about 4,000 characters for the core skills and 8,000 to 9,000 more for the generated ones, on the order of 1,000 and 2,000 tokens.
 
 Install into the current project instead of the user profile:
 

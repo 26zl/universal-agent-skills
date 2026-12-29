@@ -68,7 +68,8 @@
       "Use $ux-review to check usability, states, copy, emails, localization and CLI ergonomics.",
       "Use $write-agent-instructions to write an accurate AGENTS.md or CLAUDE.md for a repository.",
       "Use $write-docs to make the README and docs accurate and useful.",
-      "Use $write-tests to add tests that catch real bugs."
+      "Use $write-tests to add tests that catch real bugs.",
+      "Use $finish-pull-request to get an open pull request ready for a merge decision."
     ],
     "brandColor": "#2563EB"
   }

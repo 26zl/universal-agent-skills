@@ -35,27 +35,45 @@ This skill needs no project access and works the same in a chat and in a coding 
 ## How to work
 
 1. **Identify the intent**: the goal, the audience, the inputs, the expected output, and what a good result looks like. If the intent is genuinely unclear, ask up to three questions first; otherwise state your interpretation.
-2. **Diagnose the problems**: ambiguity, missing context, conflicting or redundant instructions, vague success criteria, an unspecified output format, unstated assumptions about tools or environment, model-specific syntax, unnecessary length, rules phrased only as "don't" without saying what to do instead, and wording that biases the answer.
+2. **Diagnose the problems**: ambiguity, missing context, conflicting or redundant instructions, vague success criteria, an unspecified output format, unstated assumptions about tools or environment, model-specific syntax, unnecessary length, steps that dictate a method the model could choose better itself, workarounds for older models, rules phrased only as "don't" without saying what to do instead, and wording that biases the answer.
 3. **Rewrite** the prompt using the principles below.
-4. **Check the rewrite**: would a model with no other context do the right thing? Is every instruction necessary? Are any contradictions left?
+4. **Check the rewrite**: would a model with no other context do the right thing? Would the result change if an instruction were removed? If not, remove it, except a rule about secrets, permissions or data loss: keep that until a test shows that it can go. Are any contradictions left?
 
 ## Principles for model-agnostic prompts
 
-- Use plain Markdown structure: a clear title and short sections for the goal, context, inputs, steps, rules and output, with numbered steps and bullet points.
-- State the goal and why it matters, and give the reason behind important constraints so the model can apply them sensibly in situations the prompt does not cover.
-- Be explicit about scope, audience, tone, length and output format. Add a template or a short example when the format matters.
+Goal and method:
+
+- State the goal, why it matters and how the result will be judged: a test, a number to reach, a reference to match, or a short list of what must be true when the work is done.
+- Leave the method open. Prescribe steps only where the order matters, as in a release or a safety procedure, or where a small model needs the structure.
+- Say how far to go: a quick first version, or a complete one with the edge cases handled. The model cannot know which of the two you expect.
+- Give the reason behind important constraints, so the model can apply them sensibly in situations the prompt does not cover.
+
+Inputs:
+
+- Pass on the material itself, such as images, files and logs, instead of a description of it. With several sources, ask what in them does not match.
+- Handle missing information: say when the model should ask questions, when it should proceed on stated assumptions, and what to do if nobody is there to answer.
+- Do not rely on hidden capabilities such as memory, browsing, tools or file access. If the task benefits from them, say what to do with and without them.
+
+Checking:
+
+- For work done with tools, say what to run, how much checking is enough and what evidence to show. Limit the rounds when a model reviews and corrects its own work.
+- Ask for evidence and honesty: cite sources or locations, separate facts from assumptions, and say "I don't know" rather than guess.
+
+Wording and form:
+
+- Use plain Markdown structure: a clear title and short sections for the goal, context, inputs, rules and output.
+- Be explicit about scope, audience, tone, length and output format. Add a template or a short example when the format matters; make examples varied and label them as examples, so the model does not copy them literally.
+- Give anything the answer must not miss its own item in the output format. Smaller models easily skip it when it is only a sentence in the method.
 - Say what to do, not only what to avoid.
 - Use calm, direct wording. Avoid capital letters for emphasis, threats and stacked warnings such as "CRITICAL" or "YOU MUST": current models follow plain instructions well and tend to over-apply shouted ones.
-- Handle missing information: say when the model should ask questions and when it should proceed on stated assumptions.
-- Do not rely on hidden capabilities such as memory, browsing, tools or file access. If the task benefits from them, say what to do with and without them.
+- Leave out "think hard", "be thorough" and similar phrases; most tools have a setting for effort. Name what to check instead.
 - Avoid vendor-specific syntax and features. Mark variables clearly, for example `{{name}}`, and say what to do when one is left unfilled.
-- Ask for evidence and honesty: cite sources or locations, separate facts from assumptions, and say "I don't know" rather than guess.
-- Keep the prompt as short as it can be without losing anything important: cut filler, duplicated rules and generic advice the model would follow anyway.
-- If you include examples, make them varied and label them as examples, so the model does not copy them literally.
+- Keep the prompt as short as it can be without losing anything important: cut filler, generic advice the model would follow anyway, and duplicated rules other than safety rules.
 
 ## Output
 
 1. **The improved prompt** in a single fenced code block, ready to copy. Use a longer fence (for example four backticks) if the prompt itself contains code blocks.
-2. **Key changes** and why, in at most seven bullets.
+2. **Key changes** and why, in at most seven bullets. Start with those that change what the prompt asks for, such as a contradiction you settled.
 3. **Placeholders and settings** the user should fill in.
-4. **A short version** for quick use or small models, if the main prompt is long.
+4. **A short version** for quick use or small models, if the main prompt is long. It keeps every rule about secrets, permissions and data loss, with its reason.
+5. **A follow-up message** to send after the first result, if the output is something people will look at: numbered, specific improvements, what must stay as it is, and a limit on the number of rounds.

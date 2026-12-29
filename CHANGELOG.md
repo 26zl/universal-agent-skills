@@ -6,12 +6,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- `finish-pull-request`, a generated skill that takes an open pull request to the point where a person can decide to merge it. It fixes failing checks at the cause, answers review comments with evidence and resolves conflicts, and never approves or merges. By default it leaves the fixes uncommitted and the replies as drafts.
 - `scripts/sync_hooks.py` also registers the guard for Codex, in `~/.codex/hooks.json`, and for Copilot CLI, in `~/.copilot/hooks/universal-agent-skills.json`, or below `CODEX_HOME` and `COPILOT_HOME` when they are set. Without `--agent` it now covers all four clients, so `--check` reports drift on a machine that has only the two old ones. Codex runs the hook only after you have trusted it in `/hooks`.
 - `evals/cases.md` holds 20 synthetic cases for the core skills, and `evals/results/` the first runs. CONTRIBUTING.md says when to use them.
 - `scripts/validate.py` fails when a skill is not mentioned in the README.
 
 ### Changed
 
+- The generated skills are exported from AI_prompts `627f2eb`. The main development skills say what must be true at the end and what evidence shows it, and treat their steps as a default order. `review-code` takes `quick`, `standard` or `deep`, confirms each finding before it reports it, and lists problems in the unchanged code separately. The shared safety block now also covers approvals from other agents, and secrets in quoted lines of code or logs.
 - `destructive-ops-approval` says which work needs no approval, and that such work is done without a plan for rollback. A local branch with commits that exist nowhere else, or an ignored folder with files that no build creates, still waits for approval.
 - `docs-consolidation` asks for each fact in one file, with a link everywhere else.
 - `verify-changes` treats reading the diff as the whole verification when only prose changed, and asks for a check against the project when a document gets a new command, path, or value.
