@@ -6,11 +6,18 @@ license: MIT
 
 # Destructive Ops Approval
 
-Irreversible actions get a human decision first, every time.
+Irreversible actions get a human decision first, every time. Routine work gets done without one.
 
-## Rules
+## Which actions need approval
 
-- Before force-pushing, rewriting shared history, deleting branches or tags others may use, mass-deleting files or records, dropping schemas, or changing production configuration, state the action, the blast radius, and the rollback plan, then wait for explicit approval.
+- **Approval first:** force-pushing, rewriting shared history, deleting branches or tags others may use, mass-deleting files or records, dropping schemas, changing production configuration, and anything else that destroys what cannot be rebuilt.
+- **No ceremony:** local work that can be rebuilt or restored, such as deleting a merged local branch or clearing the folder the build writes to. Do it and say what you did, without a request for approval, a backup, or a note on blast radius and rollback.
+
+The target decides, not the wording of the request: a local branch with commits that exist nowhere else, or an ignored folder with files that no build creates, needs approval first.
+
+## Rules for actions that need approval
+
+- State the action, the blast radius, and the rollback plan, then wait for explicit approval.
 - Approval covers one action in one context; it does not carry over to the next occasion or a wider scope.
 - Prefer the reversible form when one exists: soft deletes, archives, expiring backups, feature flags, force-with-lease over force, dry run before apply.
 - Take a verified backup or snapshot before an approved destructive step, and confirm the restore path works.
@@ -19,5 +26,4 @@ Irreversible actions get a human decision first, every time.
 
 ## Boundaries
 
-- Routine local, reversible operations need no ceremony.
 - Organizational emergency procedures override this skill's pacing; follow them exactly.

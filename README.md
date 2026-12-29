@@ -77,6 +77,7 @@ The installers are idempotent, support symbolic links or copies, track what they
 ├── .codex-plugin/                  # Codex plugin metadata
 ├── .agents/plugins/marketplace.json
 ├── hooks/                          # Shared guard, its hook file, and the OpenCode adapter
+├── evals/                          # Cases and results for the core skills
 ├── install.sh / install.ps1        # Local install, sync, and uninstall
 ├── bootstrap.sh / bootstrap.ps1    # Clone/update + install
 ├── scripts/sync_instructions.py    # Safe global instruction merge/remove

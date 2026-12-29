@@ -10,7 +10,7 @@ Verify the actual change at the narrowest useful scope, then expand checks in pr
 
 ## Workflow
 
-1. Inspect the final diff and list the behaviors that changed.
+1. Inspect the final diff and list the behaviors that changed. If only prose changed, such as a corrected typo, reading the diff is the whole verification: report it as verified and stop. If the diff changes a command, path, or value in a document, check the new one against the project.
 2. Identify the repository's documented validation commands before inventing new ones.
 3. Run the smallest focused test that exercises each changed behavior.
 4. Run the relevant formatter, linter, type checker, build, or broader test suite when the change can affect adjacent code.
@@ -24,7 +24,7 @@ Verify the actual change at the narrowest useful scope, then expand checks in pr
 - Do not hide failing checks because they appear unrelated. Distinguish pre-existing failures only when evidence supports that conclusion.
 - Do not broaden the change merely to make unrelated checks pass.
 - Never expose credentials or sensitive output in logs or the final report.
-- Treat skipped checks as residual risk, not as passing checks.
+- Treat skipped checks as residual risk, not as passing checks. A check that the change cannot affect is not a skipped check, so leave it out of the report.
 
 ## Completion evidence
 

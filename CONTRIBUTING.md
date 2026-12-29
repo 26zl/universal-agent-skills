@@ -12,6 +12,7 @@ Contributions should keep the canonical skill format portable and the installati
 6. Avoid product-only frontmatter in canonical skills. Put UI metadata under `agents/`.
 7. Apply the `coding-style` guidance to bundled code.
 8. Add a new skill to `defaultPrompt` in `.codex-plugin/plugin.json`; validation fails while a skill is missing there. The exporter does this for generated skills.
+9. When new wording should change what an agent does, run the cases in [`evals/cases.md`](evals/cases.md) that cover the skill on the old and the new wording, and save what you saw under `evals/results/`, failures included.
 
 ## Skills generated from AI_prompts
 
