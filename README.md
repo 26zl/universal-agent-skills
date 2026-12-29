@@ -76,7 +76,7 @@ The installers are idempotent, support symbolic links or copies, track what they
 ├── .claude-plugin/                 # Claude plugin + marketplace metadata
 ├── .codex-plugin/                  # Codex plugin metadata
 ├── .agents/plugins/marketplace.json
-├── hooks/                          # Shared guard + Claude Code and OpenCode adapters
+├── hooks/                          # Shared guard, its hook file, and the OpenCode adapter
 ├── install.sh / install.ps1        # Local install, sync, and uninstall
 ├── bootstrap.sh / bootstrap.ps1    # Clone/update + install
 ├── scripts/sync_instructions.py    # Safe global instruction merge/remove
@@ -270,7 +270,7 @@ A skill is model-invoked: only its name and description reach the system prompt,
 
 The empty cells are deliberate. Whether a comment earns its place, whether a record is real or synthetic, whether a license is compatible, and whether a change is minimal are judgments no pattern decides; a regex that guessed at them would block correct work and be switched off within a day. Those skills stay advisory. The 30 review and workflow skills from AI_prompts are advisory by construction: none has an instruction block or a guard rule, and each carries its own safety boundaries in its body.
 
-The guard reads a `PreToolUse` payload and exits 2 to block, returning the reason to the agent. Any malformed input exits 0, so a broken guard never stops legitimate work. Values shaped as placeholders are exempt from the secret rules, which is what the `secret-hygiene` skill already requires of examples.
+The guard reads a `PreToolUse` payload and exits 2 to block, returning the reason to the agent. In a patch it reads only the added lines, so removing a leaked key is not blocked. Any malformed input exits 0, so a broken guard never stops legitimate work. Values shaped as placeholders are exempt from the secret rules, which is what the `secret-hygiene` skill already requires of examples.
 
 Destructive commands are blocked rather than forbidden: the block is what forces the approval conversation the skill asks for. After the user approves, the agent re-runs the command prefixed with `UAS_ALLOW=1`, which releases only the destructive rules and leaves the marker visible in the transcript.
 
@@ -280,15 +280,17 @@ Prefer the marker on its own line above the quoted violation. A code formatter t
 
 Command rules match raw text, so a destructive command quoted inside a string — `echo "never run git push --force"` — is blocked as well. The same `UAS_ALLOW=1` prefix clears it. Shell-accurate quote parsing would remove that case at the cost of a parser that fails open on the constructs it does not model, which is the worse trade for a guard.
 
-Claude Code plugin installs load `hooks/hooks.json` automatically. A symlink or copy install has no plugin root, so the hook is registered in `~/.claude/settings.json` instead. OpenCode loads a shim from its plugin directory that re-exports the plugin from this checkout:
+The native plugin brings the guard along in Claude Code, Codex, and Copilot CLI, which all load `hooks/hooks.json`. A symlink or copy install has no plugin root, so the hook is registered in each client's own file instead: `~/.claude/settings.json`, `~/.codex/hooks.json`, and `~/.copilot/hooks/universal-agent-skills.json`, with `CODEX_HOME` and `COPILOT_HOME` respected. OpenCode loads a shim from its plugin directory that re-exports the plugin from this checkout:
 
 ```bash
-python3 scripts/sync_hooks.py                      # audit both
-python3 scripts/sync_hooks.py --apply              # register both
+python3 scripts/sync_hooks.py                      # audit all four
+python3 scripts/sync_hooks.py --apply              # register all four
 python3 scripts/sync_hooks.py --agent opencode     # limit to one
 ```
 
 Registration is idempotent, preserves hooks it does not own, refuses to replace an unmanaged plugin file, and is removed with `--uninstall --apply`.
+
+**Codex runs a hook only after you have trusted it.** Open `/hooks` in Codex once after installing the plugin or registering the guard, and again when Codex asks after an update. Until then every call goes through, and `codex exec` does not say that a hook was skipped.
 
 ### Portability of each layer
 
@@ -296,11 +298,11 @@ Registration is idempotent, preserves hooks it does not own, refuses to replace 
 | --- | --- | --- | --- | --- |
 | Skills | Yes | Yes | Yes | Yes |
 | Instruction block | Yes | Yes | Yes | Yes |
-| Guard | No | Yes | Yes | No |
+| Guard | Yes, once trusted | Yes | Yes | Yes, in the CLI |
 
-The guard reaches as far as each agent offers an interception point: Claude Code through a `PreToolUse` hook, OpenCode through a plugin's `tool.execute.before`. Codex and Copilot CLI document no equivalent in [Agent compatibility](docs/agent-compatibility.md), so the instruction block is the strongest layer there — run `sync_instructions.py` without `--agent` to cover all four rather than the one in front of you.
+The guard reaches as far as each agent offers an interception point: Claude Code, Codex, and Copilot CLI through a `PreToolUse` hook, OpenCode through a plugin's `tool.execute.before`. [Agent compatibility](docs/agent-compatibility.md) has the versions it was tried on and what it does not see. Copilot in an editor and other clients have only the instruction block, so run `sync_instructions.py` without `--agent` to cover every client rather than the one in front of you.
 
-Both guards run the same `hooks/guard.py`; `hooks/opencode-guard.js` only maps OpenCode's tool names and camel-cased arguments onto the same payload. Keeping one rule set in one language is what stops the two from drifting apart. On OpenCode the mapping covers `bash`, `edit`, and `write`, the tools whose argument shapes its documentation makes observable.
+Every client runs the same `hooks/guard.py`; `hooks/opencode-guard.js` only maps OpenCode's tool names and camel-cased arguments onto the same payload. Keeping one rule set in one language is what stops the clients from drifting apart. On OpenCode the mapping covers `bash`, `edit`, and `write`, the tools whose argument shapes its documentation makes observable.
 
 See [Plugin stack](docs/plugin-stack.md) for the complete inventory, risk notes, and the patterns adopted from the reviewed repositories.
 

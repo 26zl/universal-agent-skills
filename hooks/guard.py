@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Block tool calls that break the rules a model-invoked skill cannot enforce.
 
-Reads a Claude Code PreToolUse payload on stdin. Exit 2 blocks the call and
-returns stderr to the agent; any other failure exits 0 so a broken guard never
-stops legitimate work.
+Reads a PreToolUse payload from Claude Code, Codex, or Copilot CLI on stdin.
+Exit 2 blocks the call and returns the reason to the agent; any other failure
+exits 0 so a broken guard never stops legitimate work.
 """
 
 from __future__ import annotations
@@ -153,8 +153,26 @@ def scan_text(text: str, rules: tuple) -> list[str]:
     return findings
 
 
-def edited_text(tool_input: dict) -> str:
-    keys = ("content", "new_string", "new_source", "command")
+def patched_text(patch: str) -> str:
+    """Keep only what a patch adds, so removing a secret is not mistaken for writing it."""
+    lines = []
+    for line in patch.split("\n"):
+        if line.startswith("+"):
+            lines.append(line[1:])
+        elif not line.startswith("-"):
+            # A context line keeps its place, so a marker still reaches one line only.
+            lines.append(line if ALLOW_INLINE in line.lower() else "")
+    return "\n".join(lines)
+
+
+def edited_text(tool_name: str, tool_input: dict | str) -> str:
+    # Codex sends a patch as the command of apply_patch, Copilot CLI as the whole input.
+    if isinstance(tool_input, str):
+        return patched_text(tool_input)
+    if tool_name == "apply_patch":
+        return patched_text(str(tool_input.get("command", "")))
+    # Copilot CLI names the written text file_text and new_str.
+    keys = ("content", "file_text", "new_string", "new_str", "new_source", "command")
     parts = [str(tool_input.get(key, "")) for key in keys]
     edits = tool_input.get("edits")
     if isinstance(edits, list):
@@ -164,8 +182,8 @@ def edited_text(tool_input: dict) -> str:
     return "\n".join(part for part in parts if part)
 
 
-def review(tool_name: str, tool_input: dict) -> list[str]:
-    text = edited_text(tool_input)
+def review(tool_name: str, tool_input: dict | str) -> list[str]:
+    text = edited_text(tool_name, tool_input)
     if not text:
         return []
 
@@ -188,7 +206,7 @@ def main() -> int:
         payload = json.load(sys.stdin)
         tool_name = str(payload.get("tool_name", ""))
         tool_input = payload.get("tool_input") or {}
-        if not isinstance(tool_input, dict):
+        if not isinstance(tool_input, (dict, str)):
             return 0
         findings = review(tool_name, tool_input)
     except (OSError, ValueError, TypeError, AttributeError, re.error):
@@ -197,14 +215,19 @@ def main() -> int:
     if not findings:
         return 0
 
-    print(
+    reason = (
         "universal-agent-skills guard blocked this call: "
         + "; ".join(dict.fromkeys(findings))
         + ".\nRemove the violation. To quote it on purpose, put a uas-allow comment on "
         "its own line directly above it; for an approved destructive command ask the "
-        "user first and re-run it prefixed with UAS_ALLOW=1.",
-        file=sys.stderr,
+        "user first and re-run it prefixed with UAS_ALLOW=1."
     )
+    # Claude Code and Codex return stderr to the agent; Copilot CLI returns only a
+    # reason that comes as a JSON decision.
+    print(
+        json.dumps({"permissionDecision": "deny", "permissionDecisionReason": reason})
+    )
+    print(reason, file=sys.stderr)
     return BLOCK
 
 

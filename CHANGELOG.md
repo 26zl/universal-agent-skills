@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/sync_hooks.py` also registers the guard for Codex, in `~/.codex/hooks.json`, and for Copilot CLI, in `~/.copilot/hooks/universal-agent-skills.json`, or below `CODEX_HOME` and `COPILOT_HOME` when they are set. Without `--agent` it now covers all four clients, so `--check` reports drift on a machine that has only the two old ones. Codex runs the hook only after you have trusted it in `/hooks`.
+
 ### Changed
 
 - The CI scanner environments move from `.github/scanners/` to `ci/scanners/`, because Dependabot cannot open pull requests that change files under `.github/` for any ecosystem except GitHub Actions.
@@ -12,6 +16,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Fixed
 
+- The guard reads only the added lines of a patch. Codex sends every edit as a patch, so the guard blocked the removal of a leaked key there, and an edit on a line beside one.
+- The guard sees file changes in Copilot CLI, which uses other field names, so it no longer lets a key through there. Copilot now also gets the reason for a block, and the hook command under the name it reads on Windows.
+- `scripts/sync_hooks.py` goes on with the other clients when it cannot read the file of one, and then exits 1. It no longer crashes on `"hooks": null`, and `--uninstall` no longer rewrites a file that never had the guard.
+- The README says that the native plugin brings the guard to Codex and Copilot CLI. It loaded there before too, and the table said that it did not.
 - The AI_prompts export check runs in a workflow that only pull requests trigger, and the weekly check for unexported AI_prompts changes is a workflow of its own, so CodeQL no longer reports a cache-poisoning risk on the default branch.
 - The installers warn about a native plugin beside the direct installation when the plugin cache also holds a version marked `.orphaned_at`, which Claude Code leaves behind after a plugin update. One such marker silenced the warning; only a cache without any unmarked version now counts as uninstalled.
 - Two installer runs at the same time no longer lose state records or, in link mode, create a stray `skills/<name>/<name>` link inside the source skill. Mutating runs now take a lock in the state directory (a lock left by a dead process is ignored) and link creation refuses an existing target.

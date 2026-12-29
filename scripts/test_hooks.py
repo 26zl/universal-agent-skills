@@ -22,7 +22,7 @@ import sync_hooks  # noqa: E402
 GUARD = Path(__file__).resolve().parent.parent / "hooks" / "guard.py"
 
 
-def run_guard(tool_name: str, tool_input: dict) -> subprocess.CompletedProcess:
+def run_guard(tool_name: str, tool_input: dict | str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(GUARD)],
         input=json.dumps({"tool_name": tool_name, "tool_input": tool_input}),
@@ -33,12 +33,14 @@ def run_guard(tool_name: str, tool_input: dict) -> subprocess.CompletedProcess:
 
 
 class GuardBlocks(unittest.TestCase):
-    def assert_blocked(self, tool_name: str, tool_input: dict, expected: str) -> None:
+    def assert_blocked(
+        self, tool_name: str, tool_input: dict | str, expected: str
+    ) -> None:
         result = run_guard(tool_name, tool_input)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn(expected, result.stderr)
 
-    def assert_allowed(self, tool_name: str, tool_input: dict) -> None:
+    def assert_allowed(self, tool_name: str, tool_input: dict | str) -> None:
         result = run_guard(tool_name, tool_input)
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -240,6 +242,77 @@ class GuardBlocks(unittest.TestCase):
             "Edit", {"new_string": "key = 'AKIA" + "B" * 16 + "'"}, "AWS access key id"
         )
 
+    def assert_patch(self, body: str, expected: str | None) -> None:
+        patch = f"*** Begin Patch\n{body}*** End Patch\n"
+        # Codex sends a patch as the command of apply_patch, Copilot CLI as the bare
+        # input of a tool it reports as Edit.
+        for name, payload in (("apply_patch", {"command": patch}), ("Edit", patch)):
+            with self.subTest(tool=name):
+                if expected:
+                    self.assert_blocked(name, payload, expected)
+                else:
+                    self.assert_allowed(name, payload)
+
+    def test_patch_that_adds_a_violation_is_blocked(self) -> None:
+        token = "ghp_" + "a" * 36
+        self.assert_patch(
+            f'*** Add File: settings.py\n+TOKEN = "{token}"\n', "GitHub token"
+        )
+        self.assert_patch(
+            "*** Update File: notes.md\n@@\n Notes\n"
+            # uas-allow
+            "+Co-Authored-By: Claude <noreply@example.invalid>\n",
+            "AI attribution trailer",
+        )
+
+    def test_patch_that_removes_or_passes_a_secret_is_allowed(self) -> None:
+        token = "ghp_" + "a" * 36
+        self.assert_patch(
+            f'*** Update File: settings.py\n@@\n-TOKEN = "{token}"\n'
+            '+TOKEN = os.environ["TOKEN"]\n',
+            None,
+        )
+        self.assert_patch(
+            f'*** Update File: settings.py\n@@\n TOKEN = "{token}"\n'
+            "-DEBUG = True\n+DEBUG = False\n",
+            None,
+        )
+
+    def test_inline_marker_keeps_its_reach_inside_a_patch(self) -> None:
+        header = "*** Update File: fixture.py\n@@\n"
+        # uas-allow
+        quoted = "+footer = 'Generated with Claude Code'\n"
+        self.assert_patch(f"{header} # uas-allow\n{quoted}", None)
+        self.assert_patch(f"{header}+# uas-allow\n{quoted}", None)
+        self.assert_patch(
+            f"{header}+# uas-allow\n other = 1\n{quoted}", "generated-with footer"
+        )
+        self.assert_patch(f"{header}-# uas-allow\n{quoted}", "generated-with footer")
+
+    def test_copilot_file_arguments_are_scanned(self) -> None:
+        token = "ghp_" + "a" * 36
+        self.assert_blocked(
+            "Write", {"path": "a.py", "file_text": f"T = '{token}'"}, "GitHub token"
+        )
+        self.assert_blocked(
+            "Edit",
+            {"path": "a.py", "old_str": "x", "new_str": f"T = '{token}'"},
+            "GitHub token",
+        )
+        self.assert_allowed(
+            "Edit", {"path": "a.py", "old_str": f"T = '{token}'", "new_str": "x"}
+        )
+
+    def test_block_reason_is_also_printed_as_a_decision(self) -> None:
+        # Copilot CLI shows the agent only the exit code unless the reason is JSON.
+        result = run_guard("Bash", {"command": "git reset --hard HEAD"})
+        decision = json.loads(result.stdout)
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertEqual(
+            decision["permissionDecisionReason"].strip(), result.stderr.strip()
+        )
+        self.assertEqual(run_guard("Bash", {"command": "git status"}).stdout, "")
+
     def test_unparseable_payload_fails_open(self) -> None:
         result = subprocess.run(
             [sys.executable, str(GUARD)],
@@ -364,6 +437,13 @@ class HookRegistration(unittest.TestCase):
         self.assertIn("guard.py", hook["command"])
         self.assertIn("python ", hook["commandWindows"])
         self.assertIn(str(sync_hooks.GUARD), hook["commandWindows"])
+        # Copilot CLI denies the call when a hook fails, so on Windows it must not fall
+        # back to the POSIX command.
+        manifest = json.loads(
+            (sync_hooks.ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8")
+        )
+        for source in (hook, manifest["hooks"]["PreToolUse"][0]["hooks"][0]):
+            self.assertEqual(source["windows"], source["commandWindows"])
 
     @unittest.skipIf(os.name == "nt", "POSIX command variant")
     def test_wrapper_propagates_the_block_exit_code(self) -> None:
@@ -486,6 +566,144 @@ class HookRegistration(unittest.TestCase):
         self.assertTrue(changed)
         self.assertEqual(removed, {})
 
+    def test_codex_and_copilot_files_keep_foreign_hooks(self) -> None:
+        foreign = {"type": "command", "command": "/opt/team/audit-log.sh"}
+        original = {
+            "description": "team hooks",
+            "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [foreign]}]},
+        }
+        for agent, locate in (
+            ("codex", sync_hooks.codex_hooks),
+            ("copilot", sync_hooks.copilot_hooks),
+        ):
+            with self.subTest(agent=agent), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                path = locate(home)
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps(original), encoding="utf-8")
+
+                _, content, _ = sync_hooks.PLANNERS[agent](home, uninstall=False)
+                path.write_text(content, encoding="utf-8")
+                installed = json.loads(content)
+                self.assertEqual(
+                    installed["hooks"]["PreToolUse"],
+                    [*original["hooks"]["PreToolUse"], sync_hooks.entry()],
+                )
+
+                _, content, _ = sync_hooks.PLANNERS[agent](home, uninstall=True)
+                self.assertEqual(json.loads(content), original)
+
+    def test_codex_apply_says_that_the_hook_needs_trust(self) -> None:
+        # Codex skips an untrusted hook without a message, so the installer says it.
+        with tempfile.TemporaryDirectory() as directory:
+            printed = []
+            for _ in range(2):
+                output = io.StringIO()
+                with (
+                    mock.patch.dict(os.environ, {"UAS_HOME": directory}),
+                    contextlib.redirect_stdout(output),
+                ):
+                    code = sync_hooks.main(["--agent", "codex", "--apply"])
+                self.assertEqual(code, 0)
+                printed.append(output.getvalue())
+        self.assertIn("trust the guard with /hooks", printed[0])
+        self.assertNotIn("trust the guard with /hooks", printed[1])
+
+    def run_main(self, home: Path, *arguments: str) -> int:
+        with (
+            mock.patch.dict(os.environ, {"UAS_HOME": str(home)}),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            return sync_hooks.main(list(arguments))
+
+    def test_a_broken_file_does_not_stop_the_other_agents(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            broken = sync_hooks.codex_hooks(home)
+            broken.parent.mkdir(parents=True)
+            broken.write_text("{ // mine\n}", encoding="utf-8")
+            others = (
+                sync_hooks.claude_settings(home),
+                sync_hooks.opencode_plugin(home),
+                sync_hooks.copilot_hooks(home),
+            )
+
+            self.assertEqual(self.run_main(home, "--apply"), 1)
+            for path in others:
+                self.assertIn("guard", path.read_text(encoding="utf-8"), path)
+
+            self.assertEqual(self.run_main(home, "--apply", "--uninstall"), 1)
+            self.assertNotIn("guard", others[0].read_text(encoding="utf-8"))
+            self.assertFalse(others[1].exists() or others[2].exists())
+            self.assertEqual(broken.read_text(encoding="utf-8"), "{ // mine\n}")
+
+    def test_uninstall_leaves_files_without_the_guard_alone(self) -> None:
+        for content in (
+            '{"hooks": {}}',
+            '{"hooks": null}',
+            '{"hooks":{"PreToolUse":[]}}',
+        ):
+            with self.subTest(content), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                paths = (
+                    sync_hooks.claude_settings(home),
+                    sync_hooks.codex_hooks(home),
+                    sync_hooks.copilot_hooks(home),
+                )
+                for path in paths:
+                    path.parent.mkdir(parents=True)
+                    path.write_text(content, encoding="utf-8")
+                self.assertEqual(self.run_main(home, "--apply", "--uninstall"), 0)
+                for path in paths:
+                    self.assertEqual(path.read_text(encoding="utf-8"), content)
+
+    def test_a_null_hooks_value_counts_as_none(self) -> None:
+        installed, changed = sync_hooks.replace_entry({"hooks": None}, uninstall=False)
+        self.assertTrue(changed)
+        self.assertEqual(installed["hooks"]["PreToolUse"], [sync_hooks.entry()])
+
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges on Windows")
+    def test_uninstall_keeps_a_symlink_and_empties_its_target(self) -> None:
+        for agent, locate, empty in (
+            ("codex", sync_hooks.codex_hooks, {}),
+            ("copilot", sync_hooks.copilot_hooks, {"version": 1}),
+        ):
+            with self.subTest(agent=agent), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                target = home / "dotfiles.json"
+                target.write_text(json.dumps(empty), encoding="utf-8")
+                link = locate(home)
+                link.parent.mkdir(parents=True)
+                link.symlink_to(target)
+
+                self.assertEqual(self.run_main(home, "--agent", agent, "--apply"), 0)
+                self.assertIn("guard.py", target.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    self.run_main(home, "--agent", agent, "--apply", "--uninstall"), 0
+                )
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(json.loads(target.read_text(encoding="utf-8")), empty)
+
+    def test_client_home_variables_apply_to_the_real_home_only(self) -> None:
+        elsewhere = {"CODEX_HOME": "/elsewhere/x", "COPILOT_HOME": "/elsewhere/p"}
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.dict(os.environ, elsewhere),
+        ):
+            self.assertEqual(
+                sync_hooks.codex_hooks(Path.home()), Path("/elsewhere/x/hooks.json")
+            )
+            self.assertEqual(
+                sync_hooks.copilot_hooks(Path.home()),
+                Path("/elsewhere/p/hooks/universal-agent-skills.json"),
+            )
+            for locate in (sync_hooks.codex_hooks, sync_hooks.copilot_hooks):
+                self.assertTrue(
+                    locate(Path(directory)).is_relative_to(directory),
+                    "a redirected home must contain every path derived from it",
+                )
+
     def test_opencode_shim_is_idempotent_and_refuses_unmanaged_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
@@ -544,6 +762,8 @@ class HookRegistration(unittest.TestCase):
             plugin = (
                 home / ".config" / "opencode" / "plugins" / "universal-agent-skills.js"
             )
+            codex = home / ".codex" / "hooks.json"
+            copilot = home / ".copilot" / "hooks" / "universal-agent-skills.json"
             environment = {**os.environ, "UAS_HOME": str(home)}
 
             apply = subprocess.run(
@@ -556,6 +776,10 @@ class HookRegistration(unittest.TestCase):
             self.assertEqual(apply.returncode, 0, apply.stderr)
             self.assertIn("guard.py", settings.read_text(encoding="utf-8"))
             self.assertIn("opencode-guard.js", plugin.read_text(encoding="utf-8"))
+            self.assertIn("guard.py", codex.read_text(encoding="utf-8"))
+            self.assertEqual(
+                json.loads(copilot.read_text(encoding="utf-8"))["version"], 1
+            )
 
             check = subprocess.run(
                 [sys.executable, str(sync_hooks.__file__), "--check"],
@@ -575,7 +799,8 @@ class HookRegistration(unittest.TestCase):
             )
             self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
             self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {})
-            self.assertFalse(plugin.exists())
+            for path in (plugin, codex, copilot):
+                self.assertFalse(path.exists(), path)
 
 
 PLUGIN = Path(__file__).resolve().parent.parent / "hooks" / "opencode-guard.js"
