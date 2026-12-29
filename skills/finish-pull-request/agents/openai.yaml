@@ -1,0 +1,4 @@
+interface:
+  display_name: "Finish a Pull Request"
+  short_description: "Get an open pull request ready for a merge decision"
+  default_prompt: "Use $finish-pull-request to get an open pull request ready for a merge decision."
